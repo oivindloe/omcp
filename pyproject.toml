@@ -1,0 +1,29 @@
+[project]
+name = "omcp"
+version = "0.1.0"
+description = "Public omcp CLI"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+authors = [{ name = "Øivind Loe" }]
+dependencies = ["click"]
+
+[project.urls]
+Homepage = "https://github.com/oivindloe/omcp"
+
+[project.scripts]
+omcp-next = "omcp.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv.workspace]
+members = ["olib"]
+
+[tool.uv]
+# Keep contributor tooling aligned with the vendored olib lock (workspace resolves one toolchain).
+override-dependencies = [
+  "mypy==2.4.1",
+  "sentry-sdk==2.76.0",
+]

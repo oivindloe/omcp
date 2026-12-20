@@ -1,0 +1,3 @@
+[submodule "olib"]
+	path = olib
+	url = https://github.com/oivindloe/olib.git

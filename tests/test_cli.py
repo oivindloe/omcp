@@ -1,0 +1,193 @@
+# Copyright 2024 Øivind Loe
+# SPDX-License-Identifier: Apache-2.0
+# Licensed under the Apache License, Version 2.0 (the "License");
+# See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
+# ~
+
+"""Tests for the omcp-next Click CLI."""
+
+import ast
+import contextlib
+import importlib
+import io
+import os
+import sys
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+
+import click
+from django.test import tag
+
+from olib.py.django.test.cases import OTestCase
+from tests import django_setup
+
+django_setup.configure_django()
+
+from omcp.cli import cli, main  # noqa: E402
+
+
+def _omcp_module_paths_reachable_from_cli() -> list[Path]:
+    """Return ``.py`` paths for ``omcp.*`` modules reachable from ``omcp.cli``."""
+    root_pkg = importlib.import_module('omcp')
+    pkg_file = root_pkg.__file__
+    if pkg_file is None:
+        raise AssertionError('omcp package has no __file__')
+    pkg_dir = Path(pkg_file).resolve().parent
+    sources: list[Path] = []
+    seen: set[str] = set()
+    queue = ['omcp.cli']
+
+    while queue:
+        name = queue.pop(0)
+        if name in seen or not name.startswith('omcp'):
+            continue
+        seen.add(name)
+        mod = importlib.import_module(name)
+        mod_file = getattr(mod, '__file__', None)
+        if mod_file and str(mod_file).endswith('.py'):
+            path = Path(mod_file).resolve()
+            sources.append(path)
+            tree = ast.parse(path.read_text(encoding='utf-8'))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if alias.name == 'omcp' or alias.name.startswith('omcp.'):
+                            queue.append(alias.name)
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    if node.module == 'omcp' or node.module.startswith('omcp.'):
+                        queue.append(node.module)
+    # Limit to the installable package tree.
+    return [p for p in sources if p.is_relative_to(pkg_dir)]
+
+
+def _olib_imports_in_sources(paths: list[Path]) -> list[str]:
+    """Return human-readable ``olib`` import sites found in ``paths``."""
+    hits: list[str] = []
+    for path in paths:
+        tree = ast.parse(path.read_text(encoding='utf-8'))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    mod = alias.name
+                    if mod == 'olib' or mod.startswith('olib.'):
+                        hits.append(f'{path}: import {mod}')
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                mod = node.module
+                if mod == 'olib' or mod.startswith('olib.'):
+                    hits.append(f'{path}: from {mod}')
+    return hits
+
+
+@tag('omcp')
+class TestOmcpNextCli(OTestCase):
+    """Click CLI contract for ``omcp-next``."""
+
+    isolated_home: Path
+
+    def setUp(self) -> None:
+        super().setUp()
+        tmp_home = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(tmp_home.cleanup)
+        self.isolated_home = Path(tmp_home.name)
+        self._saved_environ = os.environ.copy()
+        os.environ['HOME'] = str(self.isolated_home)
+
+        def _restore_environ() -> None:
+            os.environ.clear()
+            os.environ.update(self._saved_environ)
+
+        self.addCleanup(_restore_environ)
+
+    def _invoke(self, args: list[str]) -> int:
+        """Run the Click group with ``args`` and return its exit code."""
+        with self.captureStdout():
+            try:
+                cli.main(args, standalone_mode=False)
+            except SystemExit as exc:
+                return int(exc.code) if exc.code is not None else 0
+            except click.ClickException as exc:
+                return exc.exit_code
+        return 0
+
+    def _stdout(self, args: list[str]) -> str:
+        """Capture stdout from invoking the Click group."""
+        with self.captureStdout() as out:
+            try:
+                cli.main(args, standalone_mode=False)
+            except SystemExit, click.ClickException:
+                pass
+        return out.getvalue()
+
+    def test_help_exits_zero(self) -> None:
+        """``--help`` exits zero and documents omcp-next and identity."""
+        code = self._invoke(['--help'])
+        out = self._stdout(['--help'])
+        self.assertEqual(code, 0)
+        self.assertIn('omcp-next', out)
+        self.assertIn('identity', out)
+
+    def test_short_help_exits_zero(self) -> None:
+        """``-h`` exits zero."""
+        self.assertEqual(self._invoke(['-h']), 0)
+
+    def test_no_arguments_prints_help_and_exits_zero(self) -> None:
+        """No arguments prints usage including identity and exits zero."""
+        code = self._invoke([])
+        out = self._stdout([])
+        self.assertEqual(code, 0)
+        self.assertIn('identity', out)
+
+    def test_version_prints_omcp_next_0_1_0(self) -> None:
+        """``--version`` prints the locked version line."""
+        code = self._invoke(['--version'])
+        out = self._stdout(['--version'])
+        self.assertEqual(code, 0)
+        self.assertEqual(out, 'omcp-next 0.1.0\n')
+
+    def test_identity_prints_product_command_and_config_home(self) -> None:
+        """``identity`` prints the three locked lines with absolute config_home."""
+        expected_home = (self.isolated_home / '.config' / 'omcp-next').resolve()
+        code = self._invoke(['identity'])
+        out = self._stdout(['identity'])
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            out,
+            f"product: omcp\ncommand: omcp-next\nconfig_home: {expected_home}\n",
+        )
+
+    def test_identity_does_not_create_config_home_or_mcp_home(self) -> None:
+        """``identity`` does not create config or legacy mcp directories."""
+        self._invoke(['identity'])
+        self.assertFalse((self.isolated_home / '.config' / 'omcp-next').exists())
+        self.assertFalse((self.isolated_home / '.mcp').exists())
+
+    def test_unknown_argument_exits_nonzero(self) -> None:
+        """Unknown arguments exit non-zero and print a short error on stderr."""
+        stderr = io.StringIO()
+        with patch.object(sys, 'argv', ['omcp-next', 'not-a-command']):
+            with contextlib.redirect_stderr(stderr):
+                with self.assertRaises(SystemExit) as raised:
+                    main()
+        code = raised.exception.code
+        self.assertIsNotNone(code)
+        self.assertNotEqual(code, 0)
+        err = stderr.getvalue()
+        self.assertTrue(err.strip(), msg='expected a non-empty stderr message')
+        self.assertIn('not-a-command', err)
+
+    def test_identity_ignores_xdg_config_home(self) -> None:
+        """``identity`` uses ``$HOME/.config/omcp-next``, not ``XDG_CONFIG_HOME``."""
+        alternate = self.isolated_home / 'xdg'
+        alternate.mkdir()
+        os.environ['XDG_CONFIG_HOME'] = str(alternate)
+        expected = (self.isolated_home / '.config' / 'omcp-next').resolve()
+        code = self._invoke(['identity'])
+        out = self._stdout(['identity'])
+        self.assertEqual(code, 0)
+        self.assertIn(f"config_home: {expected}\n", out)
+
+    def test_cli_module_does_not_import_olib(self) -> None:
+        """Reachable ``omcp`` modules from ``omcp.cli`` must not import ``olib``."""
+        imports = _olib_imports_in_sources(_omcp_module_paths_reachable_from_cli())
+        self.assertEqual(imports, [])

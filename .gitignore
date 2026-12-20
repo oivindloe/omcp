@@ -1,0 +1,85 @@
+###############################################################################
+# WARNING!
+# This file should only be updated in olib. When running olib/scripts/init.sh
+# this file is overwritten by the version in olib
+###############################################################################
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+
+# C extensions
+*.so
+
+# Django stuff:
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# PEP 582; used by e.g. github.com/David-OConnor/pyflow and github.com/pdm-project/pdm
+__pypackages__/
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# GIT
+.git
+
+# Emacs
+*~
+
+# Project outputs
+.output/
+.static/
+# No trailing slash: `.venv/` matches only directories. Linked worktrees
+# symlink .venv at the main checkout, and that symlink must be ignored too.
+.venv
+.pyenv/
+
+# Leftover logo_images staging dirs if a prepare process is killed mid-run
+.logo-images-*/
+
+# direnv-generated orun completion scripts
+.direnv/
+
+# Vagrant data files
+.vagrant
+
+# Environment file (keys, etc)
+.env.local
+
+# Local-only data (agent configs, keys, …) — not committed
+.local/
+
+#Typescript
+tsconfig.tsbuildinfo
+node_modules
+
+#oagent
+.oagent/instances/*
+
+# Agent worktrees (superpowers:using-git-worktrees)
+.worktrees/
+
+# Brainstorm visual companion sessions (superpowers brainstorming)
+.superpowers/
+
+# Temporary Playwright MCP dir
+.playwright-mcp/
+
+# Astro generated types/cache
+.astro/
+
+# Storybook static builds and Vitest browser failure screenshots
+storybook-static/
+__screenshots__/
+
+# Vitest annotate attachments and optional coverage output
+.vitest-attachments/
+/coverage/
+/js/coverage/
