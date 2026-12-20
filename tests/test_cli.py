@@ -92,6 +92,8 @@ class TestOmcpNextCli(OTestCase):
         self.isolated_home = Path(tmp_home.name)
         self._saved_environ = os.environ.copy()
         os.environ['HOME'] = str(self.isolated_home)
+        os.environ.pop('XDG_CONFIG_HOME', None)
+        os.environ.pop('XDG_STATE_HOME', None)
 
         def _restore_environ() -> None:
             os.environ.clear()
@@ -138,28 +140,35 @@ class TestOmcpNextCli(OTestCase):
         self.assertEqual(code, 0)
         self.assertIn('identity', out)
 
-    def test_version_prints_omcp_next_0_1_0(self) -> None:
+    def test_version_prints_omcp_next_0_2_0(self) -> None:
         """``--version`` prints the locked version line."""
         code = self._invoke(['--version'])
         out = self._stdout(['--version'])
         self.assertEqual(code, 0)
-        self.assertEqual(out, 'omcp-next 0.1.0\n')
+        self.assertEqual(out, 'omcp-next 0.2.0\n')
 
-    def test_identity_prints_product_command_and_config_home(self) -> None:
-        """``identity`` prints the three locked lines with absolute config_home."""
-        expected_home = (self.isolated_home / '.config' / 'omcp-next').resolve()
+    def test_identity_prints_product_command_and_both_homes(self) -> None:
+        """``identity`` prints the four locked lines with absolute homes."""
+        expected_config = (self.isolated_home / '.config' / 'omcp-next').resolve()
+        expected_state = (self.isolated_home / '.local' / 'state' / 'omcp-next').resolve()
         code = self._invoke(['identity'])
         out = self._stdout(['identity'])
         self.assertEqual(code, 0)
         self.assertEqual(
             out,
-            f"product: omcp\ncommand: omcp-next\nconfig_home: {expected_home}\n",
+            (
+                'product: omcp\n'
+                'command: omcp-next\n'
+                f"config_home: {expected_config}\n"
+                f"state_home: {expected_state}\n"
+            ),
         )
 
-    def test_identity_does_not_create_config_home_or_mcp_home(self) -> None:
-        """``identity`` does not create config or legacy mcp directories."""
+    def test_identity_does_not_create_either_home_or_mcp_home(self) -> None:
+        """``identity`` does not create config, state, or legacy mcp directories."""
         self._invoke(['identity'])
         self.assertFalse((self.isolated_home / '.config' / 'omcp-next').exists())
+        self.assertFalse((self.isolated_home / '.local' / 'state' / 'omcp-next').exists())
         self.assertFalse((self.isolated_home / '.mcp').exists())
 
     def test_unknown_argument_exits_nonzero(self) -> None:
@@ -176,16 +185,30 @@ class TestOmcpNextCli(OTestCase):
         self.assertTrue(err.strip(), msg='expected a non-empty stderr message')
         self.assertIn('not-a-command', err)
 
-    def test_identity_ignores_xdg_config_home(self) -> None:
-        """``identity`` uses ``$HOME/.config/omcp-next``, not ``XDG_CONFIG_HOME``."""
-        alternate = self.isolated_home / 'xdg'
-        alternate.mkdir()
-        os.environ['XDG_CONFIG_HOME'] = str(alternate)
-        expected = (self.isolated_home / '.config' / 'omcp-next').resolve()
+    def test_identity_honors_xdg_homes(self) -> None:
+        """``identity`` prints homes derived from absolute XDG variables."""
+        xdg_config = self.isolated_home / 'xdg-config'
+        xdg_state = self.isolated_home / 'xdg-state'
+        os.environ['XDG_CONFIG_HOME'] = str(xdg_config)
+        os.environ['XDG_STATE_HOME'] = str(xdg_state)
+        expected_config = (xdg_config / 'omcp-next').resolve()
+        expected_state = (xdg_state / 'omcp-next').resolve()
         code = self._invoke(['identity'])
         out = self._stdout(['identity'])
         self.assertEqual(code, 0)
-        self.assertIn(f"config_home: {expected}\n", out)
+        self.assertIn(f"config_home: {expected_config}\n", out)
+        self.assertIn(f"state_home: {expected_state}\n", out)
+
+    def test_identity_relative_xdg_exits_nonzero(self) -> None:
+        """Relative ``XDG_CONFIG_HOME`` makes ``identity`` exit non-zero."""
+        os.environ['XDG_CONFIG_HOME'] = 'relative-config'
+        stderr = io.StringIO()
+        with self.captureStdout():
+            with contextlib.redirect_stderr(stderr):
+                code = self._invoke(['identity'])
+        self.assertNotEqual(code, 0)
+        self.assertTrue(stderr.getvalue().strip())
+        self.assertFalse((self.isolated_home / '.config' / 'omcp-next').exists())
 
     def test_cli_module_does_not_import_olib(self) -> None:
         """Reachable ``omcp`` modules from ``omcp.cli`` must not import ``olib``."""

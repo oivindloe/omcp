@@ -1,0 +1,7 @@
+servers:
+  probe:
+    type: probe
+    port: 9298
+profiles:
+  default:
+    - probe

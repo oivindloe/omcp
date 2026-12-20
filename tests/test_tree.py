@@ -57,11 +57,12 @@ def _forbidden_reason(path: str) -> str | None:
 class TestPublicTree(OTestCase):
     """Tracked paths must stay public-safe while allowing the olib submodule."""
 
-    def test_public_tree_omits_catalog_runtime_and_local_checkers(self) -> None:
-        """``git ls-files`` allows ``olib`` / ``.gitmodules`` and forbids runtime debris."""
+    def test_public_tree_allows_packaged_catalog_and_forbids_servers_yml(self) -> None:
+        """Tracked tree ships the packaged catalog and forbids personal ``servers.yml``."""
         tracked = _tracked_files()
         self.assertIn('olib', tracked)
         self.assertIn('.gitmodules', tracked)
+        self.assertIn('omcp/catalog/default_servers.yml', tracked)
 
         violations: list[str] = []
         for path in tracked:

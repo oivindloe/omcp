@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-# Install omcp-next from the public omcp repository.
+# Install omcp-next from the public omcp GitHub source archive (main branch).
 # curl -fsSL https://raw.githubusercontent.com/oivindloe/omcp/main/install.sh | bash
 
 if [[ "$(uname -s)" != "Linux" ]]; then
@@ -27,7 +27,21 @@ if ! uv python find '>=3.12' >/dev/null 2>&1; then
   uv python install 3.12
 fi
 
-uv tool install --force --python '>=3.12' 'git+https://github.com/oivindloe/omcp.git@main'
+tmpdir="$(mktemp -d)"
+trap 'rm -rf "${tmpdir}"' EXIT
+
+archive="${tmpdir}/main.tar.gz"
+curl -fsSL -o "${archive}" \
+  'https://github.com/oivindloe/omcp/archive/refs/heads/main.tar.gz'
+tar -xzf "${archive}" -C "${tmpdir}"
+
+extracted="${tmpdir}/omcp-main"
+if [[ ! -f "${extracted}/pyproject.toml" ]]; then
+  echo "Downloaded archive did not contain omcp-main/pyproject.toml" >&2
+  exit 1
+fi
+
+uv tool install --force --python '>=3.12' "${extracted}"
 
 tool_bin="${HOME}/.local/bin"
 if [[ ":${ORIGINAL_PATH}:" != *":${tool_bin}:"* ]]; then

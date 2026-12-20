@@ -1687,14 +1687,18 @@ wheels = [
 
 [[package]]
 name = "omcp"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "click" }]
+requires-dist = [
+    { name = "click" },
+    { name = "pyyaml" },
+]
 
 [[package]]
 name = "openpyxl"
