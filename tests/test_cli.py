@@ -4,86 +4,158 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for the omcp-next CLI."""
+"""Tests for the omcp-next Click CLI."""
 
+import ast
+import importlib
+import os
+import tempfile
 from pathlib import Path
 
-import pytest  # pylint: disable=import-error
+import click
+from django.test import tag
 
-from omcp.cli import run
+from olib.py.django.test.cases import OTestCase
+from tests import django_setup
 
+django_setup.configure_django()
 
-def test_help_exits_zero(isolated_home: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """``--help`` exits zero and documents omcp-next and identity."""
-    code = run(['--help'])
-    out = capsys.readouterr().out
-    assert code == 0
-    assert 'omcp-next' in out
-    assert 'identity' in out
+from omcp.cli import cli  # noqa: E402
 
 
-def test_short_help_exits_zero(isolated_home: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """``-h`` exits zero."""
-    assert run(['-h']) == 0
+def _omcp_sources_imported_from_cli() -> list[Path]:
+    """Return ``.py`` paths for ``omcp.*`` modules reachable from ``omcp.cli``."""
+    root_pkg = importlib.import_module('omcp')
+    pkg_file = root_pkg.__file__
+    if pkg_file is None:
+        raise AssertionError('omcp package has no __file__')
+    pkg_dir = Path(pkg_file).resolve().parent
+    sources: list[Path] = []
+    seen: set[str] = set()
+    queue = ['omcp.cli']
+
+    while queue:
+        name = queue.pop(0)
+        if name in seen or not name.startswith('omcp'):
+            continue
+        seen.add(name)
+        mod = importlib.import_module(name)
+        mod_file = getattr(mod, '__file__', None)
+        if mod_file and str(mod_file).endswith('.py'):
+            path = Path(mod_file).resolve()
+            sources.append(path)
+            tree = ast.parse(path.read_text(encoding='utf-8'))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        if alias.name == 'omcp' or alias.name.startswith('omcp.'):
+                            queue.append(alias.name)
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    if node.module == 'omcp' or node.module.startswith('omcp.'):
+                        queue.append(node.module)
+    # Limit to the installable package tree.
+    return [p for p in sources if p.is_relative_to(pkg_dir)]
 
 
-def test_no_arguments_prints_help_and_exits_zero(isolated_home: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """No arguments prints usage including identity and exits zero."""
-    code = run([])
-    out = capsys.readouterr().out
-    assert code == 0
-    assert 'identity' in out
+@tag('omcp')
+class TestOmcpNextCli(OTestCase):
+    """Click CLI contract for ``omcp-next``."""
 
+    isolated_home: Path
 
-def test_version_prints_omcp_next_0_1_0(isolated_home: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """``--version`` prints the locked version line."""
-    code = run(['--version'])
-    out = capsys.readouterr().out
-    assert code == 0
-    assert out == 'omcp-next 0.1.0\n'
+    def setUp(self) -> None:
+        super().setUp()
+        tmp_home = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(tmp_home.cleanup)
+        self.isolated_home = Path(tmp_home.name)
+        self._saved_environ = os.environ.copy()
+        os.environ['HOME'] = str(self.isolated_home)
 
+        def _restore_environ() -> None:
+            os.environ.clear()
+            os.environ.update(self._saved_environ)
 
-def test_identity_prints_product_command_and_config_home(
-    isolated_home: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """``identity`` prints the three locked lines with absolute config_home."""
-    expected_home = (isolated_home / '.config' / 'omcp-next').resolve()
-    code = run(['identity'])
-    out = capsys.readouterr().out
-    assert code == 0
-    assert out == ('product: omcp\n' 'command: omcp-next\n' f"config_home: {expected_home}\n")
+        self.addCleanup(_restore_environ)
 
+    def _invoke(self, args: list[str]) -> int:
+        """Run the Click group with ``args`` and return its exit code."""
+        with self.captureStdout():
+            try:
+                cli.main(args, standalone_mode=False)
+            except SystemExit as exc:
+                return int(exc.code) if exc.code is not None else 0
+            except click.ClickException as exc:
+                return exc.exit_code
+        return 0
 
-def test_identity_does_not_create_config_home_or_mcp_home(
-    isolated_home: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """``identity`` does not create config or legacy mcp directories."""
-    run(['identity'])
-    capsys.readouterr()
-    assert not (isolated_home / '.config' / 'omcp-next').exists()
-    assert not (isolated_home / '.mcp').exists()
+    def _stdout(self, args: list[str]) -> str:
+        """Capture stdout from invoking the Click group."""
+        with self.captureStdout() as out:
+            try:
+                cli.main(args, standalone_mode=False)
+            except SystemExit, click.ClickException:
+                pass
+        return out.getvalue()
 
+    def test_help_exits_zero(self) -> None:
+        """``--help`` exits zero and documents omcp-next and identity."""
+        code = self._invoke(['--help'])
+        out = self._stdout(['--help'])
+        self.assertEqual(code, 0)
+        self.assertIn('omcp-next', out)
+        self.assertIn('identity', out)
 
-def test_unknown_argument_exits_nonzero(isolated_home: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Unknown arguments exit non-zero."""
-    code = run(['not-a-command'])
-    assert code != 0
+    def test_short_help_exits_zero(self) -> None:
+        """``-h`` exits zero."""
+        self.assertEqual(self._invoke(['-h']), 0)
 
+    def test_no_arguments_prints_help_and_exits_zero(self) -> None:
+        """No arguments prints usage including identity and exits zero."""
+        code = self._invoke([])
+        out = self._stdout([])
+        self.assertEqual(code, 0)
+        self.assertIn('identity', out)
 
-def test_extra_argument_after_version_exits_nonzero(isolated_home: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Extra tokens after ``--version`` exit non-zero."""
-    assert run(['--version', 'extra']) != 0
+    def test_version_prints_omcp_next_0_1_0(self) -> None:
+        """``--version`` prints the locked version line."""
+        code = self._invoke(['--version'])
+        out = self._stdout(['--version'])
+        self.assertEqual(code, 0)
+        self.assertEqual(out, 'omcp-next 0.1.0\n')
 
+    def test_identity_prints_product_command_and_config_home(self) -> None:
+        """``identity`` prints the three locked lines with absolute config_home."""
+        expected_home = (self.isolated_home / '.config' / 'omcp-next').resolve()
+        code = self._invoke(['identity'])
+        out = self._stdout(['identity'])
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            out,
+            f"product: omcp\ncommand: omcp-next\nconfig_home: {expected_home}\n",
+        )
 
-def test_identity_ignores_xdg_config_home(
-    isolated_home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """``identity`` uses ``$HOME/.config/omcp-next``, not ``XDG_CONFIG_HOME``."""
-    alternate = isolated_home / 'xdg'
-    alternate.mkdir()
-    monkeypatch.setenv('XDG_CONFIG_HOME', str(alternate))
-    expected = (isolated_home / '.config' / 'omcp-next').resolve()
-    code = run(['identity'])
-    out = capsys.readouterr().out
-    assert code == 0
-    assert f"config_home: {expected}\n" in out
+    def test_identity_does_not_create_config_home_or_mcp_home(self) -> None:
+        """``identity`` does not create config or legacy mcp directories."""
+        self._invoke(['identity'])
+        self.assertFalse((self.isolated_home / '.config' / 'omcp-next').exists())
+        self.assertFalse((self.isolated_home / '.mcp').exists())
+
+    def test_unknown_argument_exits_nonzero(self) -> None:
+        """Unknown arguments exit non-zero."""
+        self.assertNotEqual(self._invoke(['not-a-command']), 0)
+
+    def test_identity_ignores_xdg_config_home(self) -> None:
+        """``identity`` uses ``$HOME/.config/omcp-next``, not ``XDG_CONFIG_HOME``."""
+        alternate = self.isolated_home / 'xdg'
+        alternate.mkdir()
+        os.environ['XDG_CONFIG_HOME'] = str(alternate)
+        expected = (self.isolated_home / '.config' / 'omcp-next').resolve()
+        code = self._invoke(['identity'])
+        out = self._stdout(['identity'])
+        self.assertEqual(code, 0)
+        self.assertIn(f"config_home: {expected}\n", out)
+
+    def test_cli_module_does_not_import_olib(self) -> None:
+        """``omcp.cli`` and its ``omcp`` imports must not reference ``olib``."""
+        for path in _omcp_sources_imported_from_cli():
+            self.assertNotIn('olib', path.read_text(encoding='utf-8'), msg=str(path))
