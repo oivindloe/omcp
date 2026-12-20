@@ -8,45 +8,59 @@
 
 import os
 import subprocess
+import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
-import pytest  # pylint: disable=import-error
+from django.test import tag
+
+from olib.py.django.test.cases import OTestCase
+from tests import django_setup
+
+django_setup.configure_django()
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 INSTALL_SH = REPO_ROOT / 'install.sh'
 
 
-def test_install_sh_rejects_non_linux_uname(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Non-Linux uname exits non-zero and does not install omcp-next."""
-    fake_bin = tmp_path / 'bin'
-    fake_bin.mkdir()
-    uname_script = fake_bin / 'uname'
-    uname_script.write_text('#!/bin/sh\necho Darwin\n', encoding='utf-8')
-    uname_script.chmod(0o755)
-    home = tmp_path / 'home'
-    home.mkdir()
-    monkeypatch.setenv('HOME', str(home))
-    monkeypatch.setenv('PATH', os.pathsep.join([str(fake_bin), '/usr/bin', '/bin']))
-    completed = subprocess.run(
-        ['bash', str(INSTALL_SH)],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert completed.returncode != 0
-    assert not (home / '.local' / 'bin' / 'omcp-next').exists()
+@tag('omcp')
+class TestInstallSh(OTestCase):
+    """Static and guarded checks for ``install.sh`` without live installs."""
 
+    def test_install_sh_rejects_non_linux_uname(self) -> None:
+        """Non-Linux uname exits non-zero and does not install omcp-next."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            fake_bin = tmp_path / 'bin'
+            fake_bin.mkdir()
+            uname_script = fake_bin / 'uname'
+            uname_script.write_text('#!/bin/sh\necho Darwin\n', encoding='utf-8')
+            uname_script.chmod(0o755)
+            home = tmp_path / 'home'
+            home.mkdir()
+            env = {
+                'HOME': str(home),
+                'PATH': os.pathsep.join([str(fake_bin), '/usr/bin', '/bin']),
+            }
+            with patch.dict(os.environ, env, clear=False):
+                completed = subprocess.run(
+                    ['bash', str(INSTALL_SH)],
+                    cwd=REPO_ROOT,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+            self.assertNotEqual(completed.returncode, 0)
+            self.assertFalse((home / '.local' / 'bin' / 'omcp-next').exists())
 
-def test_install_sh_requires_linux_uname() -> None:
-    """The installer checks the kernel name with uname -s and Linux."""
-    text = INSTALL_SH.read_text(encoding='utf-8')
-    assert 'uname -s' in text
-    assert 'Linux' in text
+    def test_install_sh_requires_linux_uname(self) -> None:
+        """The installer checks the kernel name with uname -s and Linux."""
+        text = INSTALL_SH.read_text(encoding='utf-8')
+        self.assertIn('uname -s', text)
+        self.assertIn('Linux', text)
 
-
-def test_install_sh_installs_from_omcp_main() -> None:
-    """The installer pins uv tool install to the public main branch URL."""
-    text = INSTALL_SH.read_text(encoding='utf-8')
-    assert 'git+https://github.com/oivindloe/omcp.git@main' in text
-    assert '$HOME/.local/bin' in text or '${HOME}/.local/bin' in text
+    def test_install_sh_installs_from_omcp_main(self) -> None:
+        """The installer pins uv tool install to the public main branch URL."""
+        text = INSTALL_SH.read_text(encoding='utf-8')
+        self.assertIn('git+https://github.com/oivindloe/omcp.git@main', text)
+        self.assertTrue('$HOME/.local/bin' in text or '${HOME}/.local/bin' in text)

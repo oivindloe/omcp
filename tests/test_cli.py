@@ -7,10 +7,14 @@
 """Tests for the omcp-next Click CLI."""
 
 import ast
+import contextlib
 import importlib
+import io
 import os
+import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 import click
 from django.test import tag
@@ -20,10 +24,10 @@ from tests import django_setup
 
 django_setup.configure_django()
 
-from omcp.cli import cli  # noqa: E402
+from omcp.cli import cli, main  # noqa: E402
 
 
-def _omcp_sources_imported_from_cli() -> list[Path]:
+def _omcp_module_paths_reachable_from_cli() -> list[Path]:
     """Return ``.py`` paths for ``omcp.*`` modules reachable from ``omcp.cli``."""
     root_pkg = importlib.import_module('omcp')
     pkg_file = root_pkg.__file__
@@ -55,6 +59,24 @@ def _omcp_sources_imported_from_cli() -> list[Path]:
                         queue.append(node.module)
     # Limit to the installable package tree.
     return [p for p in sources if p.is_relative_to(pkg_dir)]
+
+
+def _olib_imports_in_sources(paths: list[Path]) -> list[str]:
+    """Return human-readable ``olib`` import sites found in ``paths``."""
+    hits: list[str] = []
+    for path in paths:
+        tree = ast.parse(path.read_text(encoding='utf-8'))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    mod = alias.name
+                    if mod == 'olib' or mod.startswith('olib.'):
+                        hits.append(f'{path}: import {mod}')
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                mod = node.module
+                if mod == 'olib' or mod.startswith('olib.'):
+                    hits.append(f'{path}: from {mod}')
+    return hits
 
 
 @tag('omcp')
@@ -141,8 +163,18 @@ class TestOmcpNextCli(OTestCase):
         self.assertFalse((self.isolated_home / '.mcp').exists())
 
     def test_unknown_argument_exits_nonzero(self) -> None:
-        """Unknown arguments exit non-zero."""
-        self.assertNotEqual(self._invoke(['not-a-command']), 0)
+        """Unknown arguments exit non-zero and print a short error on stderr."""
+        stderr = io.StringIO()
+        with patch.object(sys, 'argv', ['omcp-next', 'not-a-command']):
+            with contextlib.redirect_stderr(stderr):
+                with self.assertRaises(SystemExit) as raised:
+                    main()
+        code = raised.exception.code
+        self.assertIsNotNone(code)
+        self.assertNotEqual(code, 0)
+        err = stderr.getvalue()
+        self.assertTrue(err.strip(), msg='expected a non-empty stderr message')
+        self.assertIn('not-a-command', err)
 
     def test_identity_ignores_xdg_config_home(self) -> None:
         """``identity`` uses ``$HOME/.config/omcp-next``, not ``XDG_CONFIG_HOME``."""
@@ -156,6 +188,6 @@ class TestOmcpNextCli(OTestCase):
         self.assertIn(f"config_home: {expected}\n", out)
 
     def test_cli_module_does_not_import_olib(self) -> None:
-        """``omcp.cli`` and its ``omcp`` imports must not reference ``olib``."""
-        for path in _omcp_sources_imported_from_cli():
-            self.assertNotIn('olib', path.read_text(encoding='utf-8'), msg=str(path))
+        """Reachable ``omcp`` modules from ``omcp.cli`` must not import ``olib``."""
+        imports = _olib_imports_in_sources(_omcp_module_paths_reachable_from_cli())
+        self.assertEqual(imports, [])
