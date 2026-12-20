@@ -35,7 +35,7 @@ def identity() -> None:
     home = config_home()
     click.echo('product: omcp')
     click.echo('command: omcp-next')
-    click.echo(f"config_home: {home}")
+    click.echo(f'config_home: {home}')
 
 
 def main() -> None:
