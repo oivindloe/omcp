@@ -1,11 +1,15 @@
 [project]
 name = "omcp"
 version = "0.1.0"
+description = "Public omcp CLI"
+readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+license = "Apache-2.0"
+authors = [{ name = "Øivind Loe" }]
+dependencies = ["click"]
 
-[project.optional-dependencies]
-dev = ["pytest>=8"]
+[project.urls]
+Homepage = "https://github.com/oivindloe/omcp"
 
 [project.scripts]
 omcp-next = "omcp.cli:main"
@@ -14,5 +18,5 @@ omcp-next = "omcp.cli:main"
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-[tool.pytest.ini_options]
-testpaths = ["tests"]
+[tool.uv.workspace]
+members = ["olib"]

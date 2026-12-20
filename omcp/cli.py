@@ -1,12 +1,10 @@
-# Copyright 2026 Øivind Loe
+# Copyright 2024 Øivind Loe
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0 (the "License");
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
 """omcp-next command-line interface."""
-
-from __future__ import annotations
 
 import sys
 
@@ -35,27 +33,27 @@ def run(argv: list[str] | None = None) -> int:
     """Execute omcp-next with ``argv`` (default: ``sys.argv[1:]``)."""
     args = sys.argv[1:] if argv is None else argv
     if not args:
-        print(USAGE, end="")
+        print(USAGE, end='')
         return 0
-    if args[0] in ("--help", "-h"):
+    if args[0] in ('--help', '-h'):
         extra = _reject_extra_args(args)
         if extra is not None:
             return extra
-        print(USAGE, end="")
+        print(USAGE, end='')
         return 0
-    if args[0] == "--version":
+    if args[0] == '--version':
         extra = _reject_extra_args(args)
         if extra is not None:
             return extra
         print(f"omcp-next {__version__}")
         return 0
-    if args[0] == "identity":
+    if args[0] == 'identity':
         extra = _reject_extra_args(args)
         if extra is not None:
             return extra
         home = config_home()
-        print("product: omcp")
-        print("command: omcp-next")
+        print('product: omcp')
+        print('command: omcp-next')
         print(f"config_home: {home}")
         return 0
     print(f"omcp-next: unknown argument: {args[0]}", file=sys.stderr)
