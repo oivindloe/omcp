@@ -4,14 +4,29 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Ensure the public omcp repository stays free of private runtime files."""
+"""Ensure the public omcp repository stays thin and consumer-ready."""
 
 import subprocess
 from pathlib import Path
 
+from django.test import tag
+
+from olib.py.django.test.cases import OTestCase
+from tests import django_setup
+
+django_setup.configure_django()
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 _FORBIDDEN_BASENAMES = frozenset({'servers.yml', 'Dockerfile', 'docker-compose.yml', 'compose.yml'})
+
+_FORBIDDEN_EXACT_PATHS = frozenset(
+    {
+        'scripts/check_license.py',
+        'scripts/check_cleanliness.py',
+        '.github/workflows/ci.yml',
+    }
+)
 
 
 def _tracked_files() -> list[str]:
@@ -31,18 +46,30 @@ def _forbidden_reason(path: str) -> str | None:
     basename = path.rsplit('/', 1)[-1]
     if basename in _FORBIDDEN_BASENAMES:
         return basename
-    if path == 'olib' or path.startswith('olib/'):
-        return 'olib'
+    if path in _FORBIDDEN_EXACT_PATHS:
+        return path
     if path == 'services/mcp' or path.startswith('services/mcp/'):
         return 'services/mcp'
     return None
 
 
-def test_public_tree_omits_catalog_runtime_and_olib() -> None:
-    """Tracked files must not include catalog, Docker runtime, olib, or services/mcp."""
-    violations: list[str] = []
-    for tracked in _tracked_files():
-        reason = _forbidden_reason(tracked)
-        if reason:
-            violations.append(f"{tracked} ({reason})")
-    assert not violations, 'forbidden paths in public tree: ' + ', '.join(violations)
+@tag('omcp')
+class TestPublicTree(OTestCase):
+    """Tracked paths must stay public-safe while allowing the olib submodule."""
+
+    def test_public_tree_omits_catalog_runtime_and_local_checkers(self) -> None:
+        """``git ls-files`` allows ``olib`` / ``.gitmodules`` and forbids runtime debris."""
+        tracked = _tracked_files()
+        self.assertIn('olib', tracked)
+        self.assertIn('.gitmodules', tracked)
+
+        violations: list[str] = []
+        for path in tracked:
+            reason = _forbidden_reason(path)
+            if reason:
+                violations.append(f'{path} ({reason})')
+        self.assertEqual(
+            violations,
+            [],
+            msg='forbidden paths in public tree: ' + ', '.join(violations),
+        )

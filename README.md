@@ -1,6 +1,6 @@
 # omcp
 
-Public CLI for **omcp-next** — a small standalone tool you can install without any private infrastructure checkout.
+Public CLI for **omcp-next** — a small standalone tool you can install without cloning this repository.
 
 ## Install (Linux)
 
@@ -19,6 +19,17 @@ omcp-next identity
 ```
 
 `identity` prints the product name, command name, and the absolute path to `~/.config/omcp-next` (the directory is not created yet).
+
+## Contributor setup
+
+To work on this repository (tests, license headers, cleanliness checks, and managed CI):
+
+```bash
+git submodule update --init olib
+./olib/scripts/init.sh
+```
+
+Run checks from the repository root with `./olib/scripts/orunr` (for example `py test-all`, `license check`, and `cleanliness check`).
 
 ## Roadmap
 
