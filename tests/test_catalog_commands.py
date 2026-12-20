@@ -186,3 +186,9 @@ class TestOmcpNextCatalogCommands(OTestCase):
         code, _out = self._invoke(['identity'])
         self.assertEqual(code, 0)
         self.assertFalse(self.config_home.exists())
+
+    def test_catalog_commands_do_not_create_credentials_or_oauth(self) -> None:
+        """``init`` does not create secret credential or oauth directories."""
+        self._invoke(['init'])
+        self.assertFalse((self.config_home / 'credentials').exists())
+        self.assertFalse((self.config_home / 'oauth').exists())

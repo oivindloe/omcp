@@ -1687,16 +1687,18 @@ wheels = [
 
 [[package]]
 name = "omcp"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
+    { name = "httpx" },
     { name = "pyyaml" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "click" },
+    { name = "httpx" },
     { name = "pyyaml" },
 ]
 

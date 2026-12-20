@@ -101,6 +101,20 @@ profiles:
         catalog = load_catalog_text(text)
         self.assertEqual(catalog.servers['probe-alt'].port, 9199)
 
+    def test_loader_rejects_port_9299(self) -> None:
+        """Port 9299 is reserved for the OAuth callback listener."""
+        text = """\
+servers:
+  probe-9299:
+    type: probe
+    port: 9299
+profiles:
+  default:
+    - probe-9299
+"""
+        with self.assertRaisesRegex(CatalogError, r'probe-9299.*9299'):
+            load_catalog_text(text)
+
     def test_loader_accepts_google_type_without_identity(self) -> None:
         """Grafana-shaped servers load extra keys without an identity field."""
         text = """\

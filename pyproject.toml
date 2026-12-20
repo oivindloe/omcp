@@ -1,12 +1,12 @@
 [project]
 name = "omcp"
-version = "0.2.0"
+version = "0.3.0"
 description = "Public omcp CLI"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 authors = [{ name = "Øivind Loe" }]
-dependencies = ["click", "pyyaml"]
+dependencies = ["click", "pyyaml", "httpx"]
 
 [project.urls]
 Homepage = "https://github.com/oivindloe/omcp"
