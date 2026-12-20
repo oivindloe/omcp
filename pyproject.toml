@@ -20,3 +20,10 @@ build-backend = "hatchling.build"
 
 [tool.uv.workspace]
 members = ["olib"]
+
+[tool.uv]
+# Keep contributor tooling aligned with the vendored olib lock (workspace resolves one toolchain).
+override-dependencies = [
+  "mypy==2.4.1",
+  "sentry-sdk==2.76.0",
+]
