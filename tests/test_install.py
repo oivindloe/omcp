@@ -125,6 +125,7 @@ class TestInstallSh(OTestCase):
                 check=False,
             )
             self.assertEqual(version.returncode, 0, msg=version.stdout + version.stderr)
+            self.assertEqual(version.stdout.strip(), 'omcp-next 0.3.0')
 
             isolated_home = tmp_path / 'install-home'
             isolated_home.mkdir()

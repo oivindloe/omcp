@@ -102,6 +102,8 @@ def load_catalog_text(text: str) -> Catalog:
         if 'port' not in instance:
             raise CatalogError(f'invalid catalog: server {name} missing port')
         port = _parse_port(instance['port'], name)
+        if port == 9299:
+            raise CatalogError(f'invalid catalog: server {name} port 9299 is reserved')
         if port in seen_ports:
             raise CatalogError(f'invalid catalog: duplicate port {port}')
         seen_ports[port] = name

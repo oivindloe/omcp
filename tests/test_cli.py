@@ -128,6 +128,7 @@ class TestOmcpNextCli(OTestCase):
         self.assertEqual(code, 0)
         self.assertIn('omcp-next', out)
         self.assertIn('identity', out)
+        self.assertIn('auth', out)
 
     def test_short_help_exits_zero(self) -> None:
         """``-h`` exits zero."""
@@ -140,12 +141,22 @@ class TestOmcpNextCli(OTestCase):
         self.assertEqual(code, 0)
         self.assertIn('identity', out)
 
-    def test_version_prints_omcp_next_0_2_0(self) -> None:
+    def test_version_prints_omcp_next_0_3_0(self) -> None:
         """``--version`` prints the locked version line."""
         code = self._invoke(['--version'])
         out = self._stdout(['--version'])
         self.assertEqual(code, 0)
-        self.assertEqual(out, 'omcp-next 0.2.0\n')
+        self.assertEqual(out, 'omcp-next 0.3.0\n')
+
+    def test_auth_help_lists_login_status_refresh_and_logout(self) -> None:
+        """``auth --help`` documents login, status, refresh, and logout."""
+        code = self._invoke(['auth', '--help'])
+        out = self._stdout(['auth', '--help'])
+        self.assertEqual(code, 0)
+        self.assertIn('login', out)
+        self.assertIn('status', out)
+        self.assertIn('refresh', out)
+        self.assertIn('logout', out)
 
     def test_identity_prints_product_command_and_both_homes(self) -> None:
         """``identity`` prints the four locked lines with absolute homes."""
