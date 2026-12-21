@@ -9,6 +9,7 @@
 import os
 from collections.abc import Iterable
 from pathlib import Path
+from typing import NoReturn
 
 import click
 
@@ -35,6 +36,122 @@ from omcp.catalog import (
     profiles_for_server,
 )
 from omcp.paths import PathConfigError, config_home, state_home
+from omcp.runtime.client_config import show_claude as print_claude_config
+from omcp.runtime.client_config import show_cursor as print_cursor_config
+from omcp.runtime.docker import require_docker, run_compose
+from omcp.runtime.enable import enable_selected
+from omcp.runtime.errors import RuntimePlanError
+from omcp.runtime.plan import ComposePlan, write_compose_plan
+from omcp.runtime.requirements import check_selected_instance
+from omcp.runtime.selection import resolve_working_set
+from omcp.runtime.service_query import (
+    require_service_query,
+    rewrite_compose_service_args,
+)
+
+
+def _exit_plan_error(exc: RuntimePlanError) -> NoReturn:
+    """Print a runtime planning failure like a catalog error and exit."""
+    click.echo(str(exc), err=True)
+    raise SystemExit(1) from None
+
+
+def _resolved_selection_names(ctx: click.Context, catalog: Catalog) -> list[str]:
+    """Resolve instance ids for group options and validate required catalog keys."""
+    try:
+        names = resolve_working_set(
+            catalog,
+            profile=ctx.obj['profile'],
+            only=ctx.obj['only'],
+            exclude=ctx.obj['exclude'],
+            env_servers=os.environ.get('MCP_SERVERS', ''),
+        )
+    except RuntimePlanError as exc:
+        _exit_plan_error(exc)
+    for name in names:
+        try:
+            check_selected_instance(catalog.servers[name])
+        except RuntimePlanError as exc:
+            _exit_plan_error(exc)
+    return names
+
+
+def _show_client_configs(ctx: click.Context, *, cursor: bool, claude: bool) -> None:
+    """Print Cursor and/or Claude wiring for the current selection without Docker."""
+    _, catalog = _load_user_catalog()
+    names = _resolved_selection_names(ctx, catalog)
+    if cursor:
+        print_cursor_config(catalog, names)
+    if claude:
+        print_claude_config(catalog, names)
+
+
+def _compose_plan_for_selection(
+    ctx: click.Context,
+    catalog: Catalog,
+    names: list[str],
+    *,
+    refresh_hosted: bool,
+) -> ComposePlan:
+    """Enable instances, write generated compose files, and return the plan."""
+    try:
+        cfg = config_home()
+        home = _resolved_home()
+        state = state_home()
+    except PathConfigError as exc:
+        click.echo(str(exc), err=True)
+        raise SystemExit(1) from None
+    servers = [catalog.servers[name] for name in names]
+    try:
+        enabled = enable_selected(
+            servers,
+            config_home=cfg,
+            home=home,
+            refresh_hosted=refresh_hosted,
+        )
+        return write_compose_plan(
+            enabled.enabled,
+            config_home=cfg,
+            state_home=state,
+            home=home,
+        )
+    except RuntimePlanError as exc:
+        _exit_plan_error(exc)
+    except AuthError as exc:
+        click.echo(str(exc), err=True)
+        raise SystemExit(1) from None
+
+
+def _run_runtime_compose(
+    ctx: click.Context,
+    command: str,
+    extra_args: list[str],
+    *,
+    refresh_hosted: bool,
+) -> None:
+    """Prepare compose files and invoke Docker Compose."""
+    _, catalog = _load_user_catalog()
+    names = _resolved_selection_names(ctx, catalog)
+    if command in {'restart', 'rebuild'}:
+        try:
+            require_service_query(extra_args, command)
+            extra_args = rewrite_compose_service_args(catalog, extra_args)
+        except RuntimePlanError as exc:
+            _exit_plan_error(exc)
+    try:
+        require_docker()
+    except RuntimePlanError as exc:
+        _exit_plan_error(exc)
+    plan = _compose_plan_for_selection(
+        ctx,
+        catalog,
+        names,
+        refresh_hosted=refresh_hosted,
+    )
+    try:
+        run_compose(plan, command, extra_args)
+    except RuntimePlanError as exc:
+        _exit_plan_error(exc)
 
 
 @click.group(
@@ -46,9 +163,28 @@ from omcp.paths import PathConfigError, config_home, state_home
     prog_name='omcp-next',
     message='%(prog)s %(version)s',
 )
+@click.option('--profile', default='default', show_default=True, help='Catalog profile to run.')
+@click.option('--only', default=None, help='Comma-separated instances or types to include.')
+@click.option('--exclude', default=None, help='Comma-separated instances or types to exclude.')
+@click.option('--show-cursor', 'show_cursor', is_flag=True, default=False, help='Print Cursor MCP JSON and exit.')
+@click.option('--show-claude', 'show_claude', is_flag=True, default=False, help='Print Claude MCP JSON and exit.')
 @click.pass_context
-def cli(ctx: click.Context) -> None:
+def cli(
+    ctx: click.Context,
+    profile: str,
+    only: str | None,
+    exclude: str | None,
+    show_cursor: bool,
+    show_claude: bool,
+) -> None:
     """omcp-next — public omcp CLI."""
+    ctx.ensure_object(dict)
+    ctx.obj['profile'] = profile
+    ctx.obj['only'] = only
+    ctx.obj['exclude'] = exclude
+    if show_cursor or show_claude:
+        _show_client_configs(ctx, cursor=show_cursor, claude=show_claude)
+        ctx.exit(0)
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
         ctx.exit(0)
@@ -267,6 +403,38 @@ def auth_logout(instance: str) -> None:
     except AuthError as exc:
         click.echo(str(exc), err=True)
         raise SystemExit(1) from None
+
+
+def _runtime_command(command: str, *, refresh_hosted: bool) -> click.Command:
+    """Return one Click command that forwards extra argv tokens to Compose."""
+
+    @cli.command(
+        command,
+        context_settings={
+            'ignore_unknown_options': True,
+            'allow_extra_args': True,
+        },
+    )
+    @click.pass_context
+    def _command(ctx: click.Context) -> None:
+        """Forward extra argv tokens to Docker Compose for this runtime command."""
+        _run_runtime_compose(
+            ctx,
+            command,
+            list(ctx.args),
+            refresh_hosted=refresh_hosted,
+        )
+
+    return _command
+
+
+_runtime_command('up', refresh_hosted=True)
+_runtime_command('down', refresh_hosted=False)
+_runtime_command('ps', refresh_hosted=False)
+_runtime_command('logs', refresh_hosted=False)
+_runtime_command('config', refresh_hosted=False)
+_runtime_command('restart', refresh_hosted=False)
+_runtime_command('rebuild', refresh_hosted=True)
 
 
 def main() -> None:

@@ -129,6 +129,9 @@ class TestOmcpNextCli(OTestCase):
         self.assertIn('omcp-next', out)
         self.assertIn('identity', out)
         self.assertIn('auth', out)
+        self.assertIn('up', out)
+        self.assertIn('down', out)
+        self.assertIn('rebuild', out)
 
     def test_short_help_exits_zero(self) -> None:
         """``-h`` exits zero."""
@@ -141,12 +144,12 @@ class TestOmcpNextCli(OTestCase):
         self.assertEqual(code, 0)
         self.assertIn('identity', out)
 
-    def test_version_prints_omcp_next_0_3_0(self) -> None:
+    def test_version_prints_omcp_next_0_4_0(self) -> None:
         """``--version`` prints the locked version line."""
         code = self._invoke(['--version'])
         out = self._stdout(['--version'])
         self.assertEqual(code, 0)
-        self.assertEqual(out, 'omcp-next 0.3.0\n')
+        self.assertEqual(out, 'omcp-next 0.4.0\n')
 
     def test_auth_help_lists_login_status_refresh_and_logout(self) -> None:
         """``auth --help`` documents login, status, refresh, and logout."""
@@ -225,3 +228,26 @@ class TestOmcpNextCli(OTestCase):
         """Reachable ``omcp`` modules from ``omcp.cli`` must not import ``olib``."""
         imports = _olib_imports_in_sources(_omcp_module_paths_reachable_from_cli())
         self.assertEqual(imports, [])
+
+    def test_cli_does_not_import_server_or_auth_proxy_packages(self) -> None:
+        """Reachable ``omcp`` modules from ``omcp.cli`` must not import server trees."""
+        forbidden_prefixes = ('omcp.servers', 'omcp.auth_proxy')
+        sources = _omcp_module_paths_reachable_from_cli()
+        hits: list[str] = []
+        for path in sources:
+            tree = ast.parse(path.read_text(encoding='utf-8'))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        mod = alias.name
+                        if mod == forbidden_prefixes[0] or mod.startswith(f'{forbidden_prefixes[0]}.'):
+                            hits.append(f'{path}: import {mod}')
+                        if mod == forbidden_prefixes[1] or mod.startswith(f'{forbidden_prefixes[1]}.'):
+                            hits.append(f'{path}: import {mod}')
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    mod = node.module
+                    if mod == forbidden_prefixes[0] or mod.startswith(f'{forbidden_prefixes[0]}.'):
+                        hits.append(f'{path}: from {mod}')
+                    if mod == forbidden_prefixes[1] or mod.startswith(f'{forbidden_prefixes[1]}.'):
+                        hits.append(f'{path}: from {mod}')
+        self.assertEqual(hits, [])

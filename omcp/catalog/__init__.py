@@ -38,6 +38,21 @@ class Catalog:
     profiles: dict[str, tuple[str, ...]]
 
 
+def service_name(instance: ServerInstance) -> str:
+    """Return the Compose service name for one catalog instance."""
+    if instance.type_name == 'oauth':
+        return f'{instance.name}-mcp'
+    if instance.name == instance.type_name:
+        return f'{instance.type_name}-mcp'
+    prefix = f'{instance.type_name}-'
+    if instance.name.startswith(prefix) and len(instance.name) > len(prefix):
+        suffix = instance.name[len(prefix) :]
+        return f'{instance.type_name}-mcp-{suffix}'
+    raise CatalogError(
+        f"invalid catalog: server {instance.name!r} does not match type {instance.type_name!r}",
+    )
+
+
 def _require_mapping(value: object, what: str) -> dict[Any, Any]:
     """Return ``value`` if it is a mapping; otherwise raise ``CatalogError``."""
     if not isinstance(value, dict):

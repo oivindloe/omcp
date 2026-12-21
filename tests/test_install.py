@@ -24,6 +24,49 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 INSTALL_SH = REPO_ROOT / 'install.sh'
 
 
+def _subprocess_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    """Return a subprocess environment without pytest ``PYTHONPATH`` leakage."""
+    env = {key: value for key, value in os.environ.items() if key != 'PYTHONPATH'}
+    if extra:
+        env.update(extra)
+    return env
+
+
+def _python_via_uv(min_spec: str = '>=3.12') -> str:
+    """Resolve a Python interpreter with uv, installing 3.12 when needed (like ``install.sh``)."""
+    env = _subprocess_env()
+    find = subprocess.run(
+        ['uv', 'python', 'find', min_spec],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+    if find.returncode == 0:
+        path = find.stdout.strip()
+        if path:
+            return path
+    install = subprocess.run(
+        ['uv', 'python', 'install', '3.12'],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+    if install.returncode != 0:
+        raise AssertionError(install.stdout + install.stderr)
+    find = subprocess.run(
+        ['uv', 'python', 'find', min_spec],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+    if find.returncode != 0 or not find.stdout.strip():
+        raise AssertionError(find.stdout + find.stderr)
+    return find.stdout.strip()
+
+
 @tag('omcp')
 class TestInstallSh(OTestCase):
     """Static and guarded checks for ``install.sh`` without live installs."""
@@ -72,6 +115,18 @@ class TestInstallSh(OTestCase):
         self.assertNotIn('git+https://github.com/oivindloe/omcp.git', text)
         self.assertTrue('$HOME/.local/bin' in text or '${HOME}/.local/bin' in text)
 
+    def test_shipped_omcp_package_compiles_on_python_3_12(self) -> None:
+        """Shipped ``omcp`` sources must parse on Python 3.12 (``uv tool install`` default)."""
+        py312 = _python_via_uv()
+        completed = subprocess.run(
+            [py312, '-m', 'compileall', '-q', str(REPO_ROOT / 'omcp')],
+            capture_output=True,
+            text=True,
+            check=False,
+            env=_subprocess_env(),
+        )
+        self.assertEqual(completed.returncode, 0, msg=completed.stdout + completed.stderr)
+
     def test_uv_tool_install_from_tree_without_olib_checkout(self) -> None:
         """uv tool install succeeds when the tree has only an empty olib directory."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -89,6 +144,12 @@ class TestInstallSh(OTestCase):
                 input=archive.stdout,
                 check=True,
             )
+            init_py = extract_dir / 'omcp' / '__init__.py'
+            self.assertTrue(init_py.is_file())
+            version_line = next(
+                line for line in init_py.read_text(encoding='utf-8').splitlines() if '__version__' in line
+            )
+            archived_version = version_line.split('=', 1)[1].strip().strip("'\"")
             olib_dir = extract_dir / 'olib'
             olib_dir.mkdir(exist_ok=True)
             for child in olib_dir.iterdir():
@@ -99,11 +160,12 @@ class TestInstallSh(OTestCase):
             tool_root = tmp_path / 'uv-tools'
             tool_bin = tmp_path / 'uv-bin'
             tool_bin.mkdir()
-            env = {
-                **os.environ,
-                'UV_TOOL_DIR': str(tool_root),
-                'UV_TOOL_BIN_DIR': str(tool_bin),
-            }
+            env = _subprocess_env(
+                {
+                    'UV_TOOL_DIR': str(tool_root),
+                    'UV_TOOL_BIN_DIR': str(tool_bin),
+                },
+            )
             install = subprocess.run(
                 ['uv', 'tool', 'install', '--force', '--python', '>=3.12', str(extract_dir)],
                 env=env,
@@ -123,9 +185,14 @@ class TestInstallSh(OTestCase):
                 capture_output=True,
                 text=True,
                 check=False,
+                env=_subprocess_env(),
             )
             self.assertEqual(version.returncode, 0, msg=version.stdout + version.stderr)
-            self.assertEqual(version.stdout.strip(), 'omcp-next 0.3.0')
+            self.assertEqual(version.stdout.strip(), f'omcp-next {archived_version}')
+            installed_roots = list(tool_root.glob('omcp/lib/python*/site-packages/omcp'))
+            self.assertEqual(len(installed_roots), 1)
+            probe_dockerfile = installed_roots[0] / 'servers' / 'probe' / 'Dockerfile'
+            self.assertTrue(probe_dockerfile.is_file())
 
             isolated_home = tmp_path / 'install-home'
             isolated_home.mkdir()
