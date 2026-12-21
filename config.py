@@ -9,7 +9,13 @@ from olib.py.cli.run.templates.roots import SubmoduleRoots, roots
 
 @roots(
     [
-        PyRoot('.'),
+        PyRoot(
+            '.',
+            noValidate=[
+                'omcp/servers/**',
+                'omcp/auth_proxy/**',
+            ],
+        ),
         SubmoduleRoots('olib'),
     ],
 )

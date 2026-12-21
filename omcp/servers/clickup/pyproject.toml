@@ -1,0 +1,11 @@
+[project]
+name = "mcp-local-clickup"
+version = "0.0.0"
+requires-python = ">=3.15,<3.16"
+dependencies = [
+  "fastmcp==3.4.4",
+  "httpx",
+]
+
+[tool.uv]
+package = false

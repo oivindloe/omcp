@@ -20,11 +20,13 @@ django_setup.configure_django()
 
 from omcp.catalog import (  # noqa: E402
     CatalogError,
+    ServerInstance,
     ensure_user_catalog,
     load_catalog,
     load_catalog_text,
     packaged_catalog_bytes,
     profiles_for_server,
+    service_name,
 )
 
 
@@ -101,6 +103,20 @@ profiles:
         catalog = load_catalog_text(text)
         self.assertEqual(catalog.servers['probe-alt'].port, 9199)
 
+    def test_loader_accepts_port_9198(self) -> None:
+        """Port 9198 remains valid for catalog instances."""
+        text = """\
+servers:
+  probe-9198:
+    type: probe
+    port: 9198
+profiles:
+  default:
+    - probe-9198
+"""
+        catalog = load_catalog_text(text)
+        self.assertEqual(catalog.servers['probe-9198'].port, 9198)
+
     def test_loader_rejects_port_9299(self) -> None:
         """Port 9299 is reserved for the OAuth callback listener."""
         text = """\
@@ -114,6 +130,15 @@ profiles:
 """
         with self.assertRaisesRegex(CatalogError, r'probe-9299.*9299'):
             load_catalog_text(text)
+
+    def test_service_name_for_type_suffix_and_oauth(self) -> None:
+        """Compose service names follow type, suffix, and oauth instance rules."""
+        grafana = ServerInstance(name='grafana', type_name='grafana', port=9190, config={})
+        grafana_dev = ServerInstance(name='grafana-dev', type_name='grafana', port=9191, config={})
+        notes = ServerInstance(name='notes', type_name='oauth', port=9195, config={'url': 'https://x.test/mcp'})
+        self.assertEqual(service_name(grafana), 'grafana-mcp')
+        self.assertEqual(service_name(grafana_dev), 'grafana-mcp-dev')
+        self.assertEqual(service_name(notes), 'notes-mcp')
 
     def test_loader_accepts_google_type_without_identity(self) -> None:
         """Grafana-shaped servers load extra keys without an identity field."""
