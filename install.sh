@@ -10,8 +10,9 @@ set -euo pipefail
 # Install omcp-next from the public omcp GitHub source archive (main branch).
 # curl -fsSL https://raw.githubusercontent.com/oivindloe/omcp/main/install.sh | bash
 
-if [[ "$(uname -s)" != "Linux" ]]; then
-  echo "omcp-next is Linux-only in this release; macOS support comes later." >&2
+os_name="$(uname -s)"
+if [[ "${os_name}" != "Linux" && "${os_name}" != "Darwin" ]]; then
+  echo "omcp-next supports Linux and macOS." >&2
   exit 1
 fi
 

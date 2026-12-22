@@ -8,6 +8,7 @@
 
 import os
 import pathlib
+import sys
 
 
 class PathConfigError(Exception):
@@ -22,6 +23,20 @@ def _require_home() -> str:
     return home
 
 
+def _default_config_base(home: str) -> pathlib.Path:
+    """Return the platform default config base under ``home`` (no leaf directory)."""
+    if sys.platform == 'darwin':
+        return pathlib.Path(home) / 'Library' / 'Application Support'
+    return pathlib.Path(home) / '.config'
+
+
+def _default_state_base(home: str) -> pathlib.Path:
+    """Return the platform default state base under ``home`` (ignores ``XDG_CACHE_HOME``)."""
+    if sys.platform == 'darwin':
+        return pathlib.Path(home) / 'Library' / 'Caches'
+    return pathlib.Path(home) / '.local' / 'state'
+
+
 def _xdg_base(env_var: str, default_under_home: pathlib.Path) -> pathlib.Path:
     """Resolve an XDG base directory, honoring empty-as-unset and absolute paths."""
     raw = os.environ.get(env_var)
@@ -33,14 +48,14 @@ def _xdg_base(env_var: str, default_under_home: pathlib.Path) -> pathlib.Path:
 
 
 def config_home() -> pathlib.Path:
-    """Return the absolute Linux config home without creating it."""
+    """Return the absolute config home without creating it."""
     home = _require_home()
-    base = _xdg_base('XDG_CONFIG_HOME', pathlib.Path(home) / '.config')
+    base = _xdg_base('XDG_CONFIG_HOME', _default_config_base(home))
     return (base / 'omcp-next').resolve()
 
 
 def state_home() -> pathlib.Path:
-    """Return the absolute Linux state home without creating it."""
+    """Return the absolute state home without creating it."""
     home = _require_home()
-    base = _xdg_base('XDG_STATE_HOME', pathlib.Path(home) / '.local' / 'state')
+    base = _xdg_base('XDG_STATE_HOME', _default_state_base(home))
     return (base / 'omcp-next').resolve()

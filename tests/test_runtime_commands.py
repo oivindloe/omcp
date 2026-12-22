@@ -8,6 +8,7 @@
 
 import io
 import os
+import subprocess
 import sys
 import tempfile
 from contextlib import redirect_stderr
@@ -330,3 +331,118 @@ profiles:
         ):
             code, _stdout, _stderr = self._invoke(args)
             self.assertEqual(code, 0, msg=f'failed for {args!r}')
+
+
+@tag('omcp')
+class TestRuntimeCommandsDockerGate(OTestCase):
+    """Runtime commands call the real ``require_docker`` probe chain."""
+
+    isolated_home: Path
+
+    def setUp(self) -> None:
+        super().setUp()
+        tmp_home = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
+        self.addCleanup(tmp_home.cleanup)
+        self.isolated_home = Path(tmp_home.name)
+        self._saved_environ = os.environ.copy()
+        os.environ['HOME'] = str(self.isolated_home)
+        os.environ.pop('XDG_CONFIG_HOME', None)
+        os.environ.pop('XDG_STATE_HOME', None)
+        os.environ.pop('MCP_SERVERS', None)
+
+        def _restore_environ() -> None:
+            os.environ.clear()
+            os.environ.update(self._saved_environ)
+
+        self.addCleanup(_restore_environ)
+
+        patcher = patch('omcp.cli.run_compose')
+        self.mock_run_compose = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _write_catalog(self, yaml_text: str) -> None:
+        """Write a user catalog under the isolated config home."""
+        cfg = config_home()
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / 'servers.yml').write_text(yaml_text, encoding='utf-8')
+
+    def _invoke(self, args: list[str]) -> tuple[int, str, str]:
+        """Invoke the CLI and return exit code, stdout, and stderr."""
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            with patch.object(sys, 'argv', ['omcp-next', *args]):
+                try:
+                    with self.captureStdout() as out:
+                        cli.main(args, standalone_mode=False)
+                    stdout.write(out.getvalue())
+                except SystemExit as exc:
+                    code = int(exc.code) if exc.code is not None else 0
+                    return code, stdout.getvalue(), stderr.getvalue()
+                except click.ClickException as exc:
+                    return exc.exit_code, stdout.getvalue(), stderr.getvalue()
+        return 0, stdout.getvalue(), stderr.getvalue()
+
+    def test_up_exits_before_compose_when_docker_info_fails(self) -> None:
+        """``up`` exits non-zero when the daemon probe fails and skips Compose."""
+        self._write_catalog(_PROBE_YAML)
+        compose_ok: subprocess.CompletedProcess[str] = subprocess.CompletedProcess(
+            args=['docker', 'compose', 'version'],
+            returncode=0,
+            stdout='',
+            stderr='',
+        )
+        info_fail: subprocess.CompletedProcess[str] = subprocess.CompletedProcess(
+            args=['docker', 'info'],
+            returncode=1,
+            stdout='',
+            stderr='',
+        )
+
+        def _run_side_effect(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+            if argv == ['docker', 'compose', 'version']:
+                return compose_ok
+            if argv == ['docker', 'info']:
+                return info_fail
+            raise AssertionError(f'unexpected argv {argv!r}')
+
+        with patch('omcp.runtime.docker.shutil.which', return_value='/usr/bin/docker'):
+            with patch('omcp.runtime.docker.subprocess.run', side_effect=_run_side_effect):
+                code, _stdout, stderr = self._invoke(['up', '-d'])
+        self.assertNotEqual(code, 0)
+        self.mock_run_compose.assert_not_called()
+        self.assertNotIn('Traceback', stderr)
+
+    def test_selected_grafana_without_url_exits_before_docker_info(self) -> None:
+        """Selected Grafana without ``url`` fails validation before ``docker info``."""
+        self._write_catalog(
+            """\
+servers:
+  grafana:
+    type: grafana
+    port: 9190
+profiles:
+  default:
+    - grafana
+""",
+        )
+        compose_ok: subprocess.CompletedProcess[str] = subprocess.CompletedProcess(
+            args=['docker', 'compose', 'version'],
+            returncode=0,
+            stdout='',
+            stderr='',
+        )
+
+        def _run_side_effect(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+            if argv == ['docker', 'compose', 'version']:
+                return compose_ok
+            if argv == ['docker', 'info']:
+                raise AssertionError('docker info should not run')
+            raise AssertionError(f'unexpected argv {argv!r}')
+
+        with patch('omcp.runtime.docker.subprocess.run', side_effect=_run_side_effect) as mock_run:
+            code, _stdout, _stderr = self._invoke(['up', '-d'])
+        self.assertNotEqual(code, 0)
+        self.mock_run_compose.assert_not_called()
+        for call in mock_run.call_args_list:
+            self.assertNotEqual(call.args[0], ['docker', 'info'])

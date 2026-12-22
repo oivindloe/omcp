@@ -12,19 +12,57 @@ import subprocess  # nosec B404 - fixed docker compose argv, not a shell
 from omcp.runtime.errors import RuntimePlanError
 from omcp.runtime.plan import ComposePlan
 
+COMPOSE_VERSION_TIMEOUT_SECONDS = 15
+DOCKER_INFO_TIMEOUT_SECONDS = 30
+
+
+def docker_cli_present() -> bool:
+    """Return True when ``docker`` is on PATH."""
+    return shutil.which('docker') is not None
+
+
+def compose_plugin_ok() -> bool:
+    """Return True when ``docker compose version`` exits 0 within 15 seconds."""
+    try:
+        result = subprocess.run(  # nosec B603 B607 - fixed docker argv
+            ['docker', 'compose', 'version'],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=COMPOSE_VERSION_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return False
+    except OSError:
+        return False
+    return result.returncode == 0
+
+
+def daemon_reachable() -> bool:
+    """Return True when ``docker info`` exits 0 within 30 seconds."""
+    try:
+        result = subprocess.run(  # nosec B603 B607 - fixed docker argv
+            ['docker', 'info'],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=DOCKER_INFO_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return False
+    except OSError:
+        return False
+    return result.returncode == 0
+
 
 def require_docker() -> None:
-    """Raise RuntimePlanError when docker or docker compose is missing."""
-    if shutil.which('docker') is None:
+    """Raise RuntimePlanError unless the CLI, Compose plugin, and daemon probes succeed."""
+    if not docker_cli_present():
         raise RuntimePlanError('docker not found on PATH')
-    result = subprocess.run(  # nosec B603 B607 - verify docker compose is installed
-        ['docker', 'compose', 'version'],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
+    if not compose_plugin_ok():
         raise RuntimePlanError('docker compose is not available')
+    if not daemon_reachable():
+        raise RuntimePlanError('docker daemon is not reachable')
 
 
 def up_compose_args(extra_args: list[str]) -> list[str]:

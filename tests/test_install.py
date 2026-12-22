@@ -4,14 +4,13 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for the Linux install.sh script (no live network installs)."""
+"""Tests for the install.sh script (no live network installs)."""
 
 import os
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from unittest.mock import patch
 
 from django.test import tag
 
@@ -71,37 +70,94 @@ def _python_via_uv(min_spec: str = '>=3.12') -> str:
 class TestInstallSh(OTestCase):
     """Static and guarded checks for ``install.sh`` without live installs."""
 
-    def test_install_sh_rejects_non_linux_uname(self) -> None:
-        """Non-Linux uname exits non-zero and does not install omcp-next."""
+    def test_install_sh_rejects_freebsd_uname_without_curl(self) -> None:
+        """FreeBSD uname exits before ``curl`` and does not install omcp-next."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             fake_bin = tmp_path / 'bin'
             fake_bin.mkdir()
+            curl_log = tmp_path / 'curl.log'
+            uname_script = fake_bin / 'uname'
+            uname_script.write_text('#!/bin/sh\necho FreeBSD\n', encoding='utf-8')
+            uname_script.chmod(0o755)
+            curl_script = fake_bin / 'curl'
+            curl_script.write_text(
+                '#!/bin/sh\necho "$@" >> "' + str(curl_log) + '"\nexit 0\n',
+                encoding='utf-8',
+            )
+            curl_script.chmod(0o755)
+            home = tmp_path / 'home'
+            home.mkdir()
+            env = _subprocess_env(
+                {
+                    'HOME': str(home),
+                    'PATH': os.pathsep.join([str(fake_bin), '/usr/bin', '/bin']),
+                },
+            )
+            completed = subprocess.run(
+                ['bash', str(INSTALL_SH)],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+                env=env,
+            )
+            self.assertNotEqual(completed.returncode, 0)
+            if curl_log.is_file():
+                self.assertEqual(curl_log.read_text(encoding='utf-8'), '')
+            self.assertFalse((home / '.local' / 'bin' / 'omcp-next').exists())
+
+    def test_install_sh_darwin_uname_reaches_archive_url(self) -> None:
+        """Darwin uname reaches the GitHub archive download before failing."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            fake_bin = tmp_path / 'bin'
+            fake_bin.mkdir()
+            curl_log = tmp_path / 'curl.log'
             uname_script = fake_bin / 'uname'
             uname_script.write_text('#!/bin/sh\necho Darwin\n', encoding='utf-8')
             uname_script.chmod(0o755)
+            uv_script = fake_bin / 'uv'
+            uv_script.write_text(
+                '#!/bin/sh\nif [ "$1" = "python" ] && [ "$2" = "find" ]; then exit 0; fi\nexit 1\n',
+                encoding='utf-8',
+            )
+            uv_script.chmod(0o755)
+            curl_script = fake_bin / 'curl'
+            curl_script.write_text(
+                '#!/bin/sh\necho "$@" >> "' + str(curl_log) + '"\nexit 1\n',
+                encoding='utf-8',
+            )
+            curl_script.chmod(0o755)
             home = tmp_path / 'home'
             home.mkdir()
-            env = {
-                'HOME': str(home),
-                'PATH': os.pathsep.join([str(fake_bin), '/usr/bin', '/bin']),
-            }
-            with patch.dict(os.environ, env, clear=False):
-                completed = subprocess.run(
-                    ['bash', str(INSTALL_SH)],
-                    cwd=REPO_ROOT,
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
+            env = _subprocess_env(
+                {
+                    'HOME': str(home),
+                    'PATH': os.pathsep.join([str(fake_bin), '/usr/bin', '/bin']),
+                },
+            )
+            completed = subprocess.run(
+                ['bash', str(INSTALL_SH)],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+                env=env,
+            )
             self.assertNotEqual(completed.returncode, 0)
-            self.assertFalse((home / '.local' / 'bin' / 'omcp-next').exists())
+            log_text = curl_log.read_text(encoding='utf-8')
+            self.assertIn(
+                'https://github.com/oivindloe/omcp/archive/refs/heads/main.tar.gz',
+                log_text,
+            )
 
-    def test_install_sh_requires_linux_uname(self) -> None:
-        """The installer checks the kernel name with uname -s and Linux."""
+    def test_install_sh_accepts_linux_and_darwin_uname(self) -> None:
+        """The installer allows Linux and Darwin via ``uname -s``."""
         text = INSTALL_SH.read_text(encoding='utf-8')
         self.assertIn('uname -s', text)
         self.assertIn('Linux', text)
+        self.assertIn('Darwin', text)
 
     def test_install_sh_installs_from_omcp_main_archive(self) -> None:
         """The installer downloads the main source archive and uses uv tool install."""
@@ -117,7 +173,7 @@ class TestInstallSh(OTestCase):
 
     def test_shipped_omcp_package_compiles_on_python_3_12(self) -> None:
         """Shipped ``omcp`` sources must parse on Python 3.12 (``uv tool install`` default)."""
-        py312 = _python_via_uv()
+        py312 = _python_via_uv('==3.12')
         completed = subprocess.run(
             [py312, '-m', 'compileall', '-q', str(REPO_ROOT / 'omcp')],
             capture_output=True,
