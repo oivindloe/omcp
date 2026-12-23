@@ -170,6 +170,103 @@ class TestInstallSh(OTestCase):
         self.assertIn('uv tool install', text)
         self.assertNotIn('git+https://github.com/oivindloe/omcp.git', text)
         self.assertTrue('$HOME/.local/bin' in text or '${HOME}/.local/bin' in text)
+        self.assertIn('.local/bin/omcp-next', text)
+        self.assertIn('rm', text)
+
+    def test_install_sh_removes_leftover_omcp_next_binary(self) -> None:
+        """A successful install removes a leftover ``omcp-next`` shim from ``~/.local/bin``."""
+        real_uv = shutil.which('uv')
+        if real_uv is None:
+            self.skipTest('uv is not on PATH')
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            home = tmp_path / 'home'
+            local_bin = home / '.local' / 'bin'
+            local_bin.mkdir(parents=True)
+            legacy = local_bin / 'omcp-next'
+            legacy.write_text('#!/bin/sh\nexit 0\n', encoding='utf-8')
+            legacy.chmod(0o755)
+
+            staging = tmp_path / 'staging'
+            omcp_main = staging / 'omcp-main'
+            omcp_main.mkdir(parents=True)
+            archive_proc = subprocess.run(
+                ['git', 'archive', '--format=tar', 'HEAD'],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                check=True,
+            )
+            subprocess.run(
+                ['tar', '-x', '-C', str(omcp_main)],
+                input=archive_proc.stdout,
+                check=True,
+            )
+            prepared_archive = tmp_path / 'main.tar.gz'
+            subprocess.run(
+                ['tar', '-czf', str(prepared_archive), '-C', str(staging), 'omcp-main'],
+                check=True,
+            )
+
+            fake_bin = tmp_path / 'bin'
+            fake_bin.mkdir()
+            uname = fake_bin / 'uname'
+            uname.write_text('#!/bin/sh\necho Linux\n', encoding='utf-8')
+            uname.chmod(0o755)
+            curl = fake_bin / 'curl'
+            curl.write_text(
+                '#!/bin/sh\n'
+                'out=""\n'
+                'while [ "$#" -gt 0 ]; do\n'
+                '  case "$1" in\n'
+                '    -o) out="$2"; shift 2 ;;\n'
+                '    -*) shift ;;\n'
+                '    *) shift ;;\n'
+                '  esac\n'
+                'done\n'
+                f'cp "{prepared_archive}" "$out"\n',
+                encoding='utf-8',
+            )
+            curl.chmod(0o755)
+            uv_wrapper = fake_bin / 'uv'
+            uv_wrapper.write_text(
+                f'#!/bin/bash\nset -euo pipefail\nREAL_UV="{real_uv}"\n'
+                'if [[ "$1" == "python" && "$2" == "find" ]]; then\n'
+                '  exec "$REAL_UV" python find "${@:3}"\n'
+                'fi\n'
+                'if [[ "$1" == "python" && "$2" == "install" ]]; then\n'
+                '  exit 0\n'
+                'fi\n'
+                'if [[ "$1" == "tool" && "$2" == "install" ]]; then\n'
+                '  exec "$REAL_UV" tool install "${@:3}"\n'
+                'fi\n'
+                'exec "$REAL_UV" "$@"\n',
+                encoding='utf-8',
+            )
+            uv_wrapper.chmod(0o755)
+
+            env = _subprocess_env(
+                {
+                    'HOME': str(home),
+                    'PATH': os.pathsep.join(
+                        [str(fake_bin), str(local_bin), '/usr/bin', '/bin'],
+                    ),
+                },
+            )
+            completed = subprocess.run(
+                ['bash', str(INSTALL_SH)],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+                env=env,
+            )
+            self.assertEqual(
+                completed.returncode,
+                0,
+                msg=completed.stdout + completed.stderr,
+            )
+            self.assertTrue((local_bin / 'omcp').exists())
+            self.assertFalse(legacy.exists())
 
     def test_shipped_omcp_package_compiles_on_python_3_12(self) -> None:
         """Shipped ``omcp`` sources must parse on Python 3.12 (``uv tool install`` default)."""

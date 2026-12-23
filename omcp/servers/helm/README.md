@@ -18,4 +18,4 @@ Write operations (`install`, `upgrade`, `uninstall`, `rollback`) are intentional
 - `HELM_MCP_DEFAULT_TIMEOUT_SEC` (default `20`)
 - `HELM_MCP_MAX_OUTPUT_BYTES` (default `2000000`)
 
-`omcp-next` mounts your kubeconfig and sets these variables when you enable a `helm` row in `<config_home>/servers.yml`.
+`omcp` mounts your kubeconfig and sets these variables when you enable a `helm` row in `<config_home>/servers.yml`.

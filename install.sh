@@ -44,6 +44,11 @@ fi
 
 uv tool install --force --python '>=3.12' "${extracted}"
 
+legacy_bin="${HOME}/.local/bin/omcp-next"
+if [[ -e "${legacy_bin}" || -L "${legacy_bin}" ]]; then
+  rm -f "${legacy_bin}"
+fi
+
 tool_bin="${HOME}/.local/bin"
 if [[ ":${ORIGINAL_PATH}:" != *":${tool_bin}:"* ]]; then
   echo "Add ${tool_bin} to PATH, for example:" >&2

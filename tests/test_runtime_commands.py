@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for Docker runtime commands on the omcp-next CLI."""
+"""Tests for Docker runtime commands on the omcp CLI."""
 
 import io
 import os
