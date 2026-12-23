@@ -1,6 +1,6 @@
 ---
 name: olib-planner
-description: Turns an approved -design.md into a committed -plan.md of reviewable tasks. Use for /plan and /ship; returns DONE or QUESTIONS.
+description: Turns an approved -design.md into a committed -plan.md of reviewable tasks. Use for /impl-plan and /ship ($impl-plan and $ship in Codex); returns DONE or QUESTIONS.
 model: grok-4.7[reasoning_effort=xhigh,fast=false]
 readonly: false
 ---
