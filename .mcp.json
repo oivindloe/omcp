@@ -1,0 +1,43 @@
+{
+  "mcpServers": {
+    "clickup": {
+      "type": "http",
+      "url": "http://localhost:9197/mcp"
+    },
+    "grafana": {
+      "type": "http",
+      "url": "http://localhost:9191/mcp"
+    },
+    "helm": {
+      "type": "http",
+      "url": "http://localhost:9192/mcp"
+    },
+    "kubernetes": {
+      "type": "http",
+      "url": "http://localhost:9190/mcp"
+    },
+    "playwright": {
+      "args": [
+        "-y",
+        "@playwright/mcp@latest",
+        "--headless",
+        "--browser",
+        "chromium",
+        "--no-sandbox"
+      ],
+      "command": "npx"
+    },
+    "posthog": {
+      "type": "http",
+      "url": "http://localhost:9193/mcp"
+    },
+    "probe": {
+      "type": "http",
+      "url": "http://localhost:9198/mcp"
+    },
+    "sentry": {
+      "type": "http",
+      "url": "http://localhost:9196/mcp"
+    }
+  }
+}
