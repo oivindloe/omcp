@@ -17,7 +17,7 @@ Mount the service-account JSON read-only at `/credentials/service-account.json` 
 2. Place the file at the resolved credentials path (mode `0600`).
 3. Share each spreadsheet with the service account email.
 
-Run `omcp-next auth status` to confirm the file is present before `omcp-next up`.
+Run `omcp auth status` to confirm the file is present before `omcp up`.
 
 ## Client URL
 

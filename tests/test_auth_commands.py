@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for omcp-next auth subcommands."""
+"""Tests for omcp auth subcommands."""
 
 import contextlib
 import io
@@ -47,7 +47,7 @@ def _catalog_yaml(*server_blocks: str) -> str:
 
 
 @tag('omcp')
-class TestOmcpNextAuthCommands(OTestCase):
+class TestOmcpAuthCommands(OTestCase):
     """Auth group and ``auth status`` contract."""
 
     isolated_home: Path
@@ -77,13 +77,13 @@ class TestOmcpNextAuthCommands(OTestCase):
 
     @property
     def config_home(self) -> Path:
-        """Default omcp-next config home for the isolated ``HOME``."""
-        return self.isolated_home / '.config' / 'omcp-next'
+        """Default omcp config home for the isolated ``HOME``."""
+        return self.isolated_home / '.config' / 'omcp'
 
     @property
     def state_home(self) -> Path:
-        """Default omcp-next state home for the isolated ``HOME``."""
-        return self.isolated_home / '.local' / 'state' / 'omcp-next'
+        """Default omcp state home for the isolated ``HOME``."""
+        return self.isolated_home / '.local' / 'state' / 'omcp'
 
     def _invoke(self, args: list[str]) -> tuple[int, str]:
         """Run the Click group and return exit code and captured stdout."""

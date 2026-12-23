@@ -5,4 +5,4 @@
 # ~
 # ~
 
-"""Public omcp-next credential and OAuth helpers."""
+"""Public omcp credential and OAuth helpers."""

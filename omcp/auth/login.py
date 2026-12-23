@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Interactive PKCE OAuth login for omcp-next catalog instances."""
+"""Interactive PKCE OAuth login for omcp catalog instances."""
 
 import pathlib
 import secrets
@@ -392,7 +392,7 @@ def _run_pkce_login_with_state(
     outcome: dict[str, object] = {'state': state}
 
     def _stop_listener() -> None:
-        """Signal the loopback callback thread to release port 9299."""
+        """Signal the loopback callback thread to release port 9199."""
         cancel_listener.set()
 
     def _await_code() -> None:

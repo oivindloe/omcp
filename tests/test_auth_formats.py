@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for omcp-next credential file format readers."""
+"""Tests for omcp credential file format readers."""
 
 import json
 import tempfile

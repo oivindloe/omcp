@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for the omcp-next Click CLI."""
+"""Tests for the omcp Click CLI."""
 
 import ast
 import contextlib
@@ -80,8 +80,8 @@ def _olib_imports_in_sources(paths: list[Path]) -> list[str]:
 
 
 @tag('omcp')
-class TestOmcpNextCli(OTestCase):
-    """Click CLI contract for ``omcp-next``."""
+class TestOmcpCli(OTestCase):
+    """Click CLI contract for ``omcp``."""
 
     isolated_home: Path
 
@@ -123,11 +123,12 @@ class TestOmcpNextCli(OTestCase):
         return out.getvalue()
 
     def test_help_exits_zero(self) -> None:
-        """``--help`` exits zero and documents omcp-next and identity."""
+        """``--help`` exits zero and shows ``omcp`` as the program name."""
         code = self._invoke(['--help'])
         out = self._stdout(['--help'])
         self.assertEqual(code, 0)
-        self.assertIn('omcp-next', out)
+        self.assertIn('omcp — public omcp CLI.', out)
+        self.assertNotIn('omcp-next', out)
         self.assertIn('identity', out)
         self.assertIn('auth', out)
         self.assertIn('up', out)
@@ -146,12 +147,12 @@ class TestOmcpNextCli(OTestCase):
         self.assertEqual(code, 0)
         self.assertIn('identity', out)
 
-    def test_version_prints_omcp_next_0_5_0(self) -> None:
+    def test_version_prints_omcp_0_6_0(self) -> None:
         """``--version`` prints the locked version line."""
         code = self._invoke(['--version'])
         out = self._stdout(['--version'])
         self.assertEqual(code, 0)
-        self.assertEqual(out, 'omcp-next 0.5.0\n')
+        self.assertEqual(out, 'omcp 0.6.0\n')
 
     def test_auth_help_lists_login_status_refresh_and_logout(self) -> None:
         """``auth --help`` documents login, status, refresh, and logout."""
@@ -165,52 +166,42 @@ class TestOmcpNextCli(OTestCase):
 
     def test_identity_on_darwin_prints_apple_homes(self) -> None:
         """``identity`` on Darwin prints the four locked lines with Apple homes."""
-        expected_config = (self.isolated_home / 'Library' / 'Application Support' / 'omcp-next').resolve()
-        expected_state = (self.isolated_home / 'Library' / 'Caches' / 'omcp-next').resolve()
+        expected_config = (self.isolated_home / 'Library' / 'Application Support' / 'omcp').resolve()
+        expected_state = (self.isolated_home / 'Library' / 'Caches' / 'omcp').resolve()
         with patch.object(sys, 'platform', 'darwin'):
             code = self._invoke(['identity'])
             out = self._stdout(['identity'])
         self.assertEqual(code, 0)
         self.assertEqual(
             out,
-            (
-                'product: omcp\n'
-                'command: omcp-next\n'
-                f"config_home: {expected_config}\n"
-                f"state_home: {expected_state}\n"
-            ),
+            ('product: omcp\n' 'command: omcp\n' f"config_home: {expected_config}\n" f"state_home: {expected_state}\n"),
         )
         self.assertFalse(expected_config.exists())
         self.assertFalse(expected_state.exists())
 
     def test_identity_prints_product_command_and_both_homes(self) -> None:
         """``identity`` prints the four locked lines with absolute homes."""
-        expected_config = (self.isolated_home / '.config' / 'omcp-next').resolve()
-        expected_state = (self.isolated_home / '.local' / 'state' / 'omcp-next').resolve()
+        expected_config = (self.isolated_home / '.config' / 'omcp').resolve()
+        expected_state = (self.isolated_home / '.local' / 'state' / 'omcp').resolve()
         code = self._invoke(['identity'])
         out = self._stdout(['identity'])
         self.assertEqual(code, 0)
         self.assertEqual(
             out,
-            (
-                'product: omcp\n'
-                'command: omcp-next\n'
-                f"config_home: {expected_config}\n"
-                f"state_home: {expected_state}\n"
-            ),
+            ('product: omcp\n' 'command: omcp\n' f"config_home: {expected_config}\n" f"state_home: {expected_state}\n"),
         )
 
     def test_identity_does_not_create_either_home_or_mcp_home(self) -> None:
         """``identity`` does not create config, state, or legacy mcp directories."""
         self._invoke(['identity'])
-        self.assertFalse((self.isolated_home / '.config' / 'omcp-next').exists())
-        self.assertFalse((self.isolated_home / '.local' / 'state' / 'omcp-next').exists())
+        self.assertFalse((self.isolated_home / '.config' / 'omcp').exists())
+        self.assertFalse((self.isolated_home / '.local' / 'state' / 'omcp').exists())
         self.assertFalse((self.isolated_home / '.mcp').exists())
 
     def test_unknown_argument_exits_nonzero(self) -> None:
         """Unknown arguments exit non-zero and print a short error on stderr."""
         stderr = io.StringIO()
-        with patch.object(sys, 'argv', ['omcp-next', 'not-a-command']):
+        with patch.object(sys, 'argv', ['omcp', 'not-a-command']):
             with contextlib.redirect_stderr(stderr):
                 with self.assertRaises(SystemExit) as raised:
                     main()
@@ -227,8 +218,8 @@ class TestOmcpNextCli(OTestCase):
         xdg_state = self.isolated_home / 'xdg-state'
         os.environ['XDG_CONFIG_HOME'] = str(xdg_config)
         os.environ['XDG_STATE_HOME'] = str(xdg_state)
-        expected_config = (xdg_config / 'omcp-next').resolve()
-        expected_state = (xdg_state / 'omcp-next').resolve()
+        expected_config = (xdg_config / 'omcp').resolve()
+        expected_state = (xdg_state / 'omcp').resolve()
         code = self._invoke(['identity'])
         out = self._stdout(['identity'])
         self.assertEqual(code, 0)
@@ -244,7 +235,7 @@ class TestOmcpNextCli(OTestCase):
                 code = self._invoke(['identity'])
         self.assertNotEqual(code, 0)
         self.assertTrue(stderr.getvalue().strip())
-        self.assertFalse((self.isolated_home / '.config' / 'omcp-next').exists())
+        self.assertFalse((self.isolated_home / '.config' / 'omcp').exists())
 
     def test_cli_module_does_not_import_olib(self) -> None:
         """Reachable ``omcp`` modules from ``omcp.cli`` must not import ``olib``."""

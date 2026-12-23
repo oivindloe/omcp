@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for omcp-next catalog subcommands."""
+"""Tests for omcp catalog subcommands."""
 
 import contextlib
 import io
@@ -54,7 +54,7 @@ profiles:
 
 
 @tag('omcp')
-class TestOmcpNextCatalogCommands(OTestCase):
+class TestOmcpCatalogCommands(OTestCase):
     """init, list-servers, and list-profiles behavior."""
 
     isolated_home: Path
@@ -77,13 +77,13 @@ class TestOmcpNextCatalogCommands(OTestCase):
 
     @property
     def config_home(self) -> Path:
-        """Default omcp-next config home for the isolated ``HOME``."""
-        return self.isolated_home / '.config' / 'omcp-next'
+        """Default omcp config home for the isolated ``HOME``."""
+        return self.isolated_home / '.config' / 'omcp'
 
     @property
     def state_home(self) -> Path:
-        """Default omcp-next state home for the isolated ``HOME``."""
-        return self.isolated_home / '.local' / 'state' / 'omcp-next'
+        """Default omcp state home for the isolated ``HOME``."""
+        return self.isolated_home / '.local' / 'state' / 'omcp'
 
     def _invoke(self, args: list[str]) -> tuple[int, str]:
         """Run the Click group and return exit code and captured stdout."""

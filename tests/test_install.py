@@ -71,7 +71,7 @@ class TestInstallSh(OTestCase):
     """Static and guarded checks for ``install.sh`` without live installs."""
 
     def test_install_sh_rejects_freebsd_uname_without_curl(self) -> None:
-        """FreeBSD uname exits before ``curl`` and does not install omcp-next."""
+        """FreeBSD uname exits before ``curl`` and does not install ``omcp``."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             fake_bin = tmp_path / 'bin'
@@ -105,7 +105,7 @@ class TestInstallSh(OTestCase):
             self.assertNotEqual(completed.returncode, 0)
             if curl_log.is_file():
                 self.assertEqual(curl_log.read_text(encoding='utf-8'), '')
-            self.assertFalse((home / '.local' / 'bin' / 'omcp-next').exists())
+            self.assertFalse((home / '.local' / 'bin' / 'omcp').exists())
 
     def test_install_sh_darwin_uname_reaches_archive_url(self) -> None:
         """Darwin uname reaches the GitHub archive download before failing."""
@@ -170,6 +170,103 @@ class TestInstallSh(OTestCase):
         self.assertIn('uv tool install', text)
         self.assertNotIn('git+https://github.com/oivindloe/omcp.git', text)
         self.assertTrue('$HOME/.local/bin' in text or '${HOME}/.local/bin' in text)
+        self.assertIn('.local/bin/omcp-next', text)
+        self.assertIn('rm', text)
+
+    def test_install_sh_removes_leftover_omcp_next_binary(self) -> None:
+        """A successful install removes a leftover ``omcp-next`` shim from ``~/.local/bin``."""
+        real_uv = shutil.which('uv')
+        if real_uv is None:
+            self.skipTest('uv is not on PATH')
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            home = tmp_path / 'home'
+            local_bin = home / '.local' / 'bin'
+            local_bin.mkdir(parents=True)
+            legacy = local_bin / 'omcp-next'
+            legacy.write_text('#!/bin/sh\nexit 0\n', encoding='utf-8')
+            legacy.chmod(0o755)
+
+            staging = tmp_path / 'staging'
+            omcp_main = staging / 'omcp-main'
+            omcp_main.mkdir(parents=True)
+            archive_proc = subprocess.run(
+                ['git', 'archive', '--format=tar', 'HEAD'],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                check=True,
+            )
+            subprocess.run(
+                ['tar', '-x', '-C', str(omcp_main)],
+                input=archive_proc.stdout,
+                check=True,
+            )
+            prepared_archive = tmp_path / 'main.tar.gz'
+            subprocess.run(
+                ['tar', '-czf', str(prepared_archive), '-C', str(staging), 'omcp-main'],
+                check=True,
+            )
+
+            fake_bin = tmp_path / 'bin'
+            fake_bin.mkdir()
+            uname = fake_bin / 'uname'
+            uname.write_text('#!/bin/sh\necho Linux\n', encoding='utf-8')
+            uname.chmod(0o755)
+            curl = fake_bin / 'curl'
+            curl.write_text(
+                '#!/bin/sh\n'
+                'out=""\n'
+                'while [ "$#" -gt 0 ]; do\n'
+                '  case "$1" in\n'
+                '    -o) out="$2"; shift 2 ;;\n'
+                '    -*) shift ;;\n'
+                '    *) shift ;;\n'
+                '  esac\n'
+                'done\n'
+                f'cp "{prepared_archive}" "$out"\n',
+                encoding='utf-8',
+            )
+            curl.chmod(0o755)
+            uv_wrapper = fake_bin / 'uv'
+            uv_wrapper.write_text(
+                f'#!/bin/bash\nset -euo pipefail\nREAL_UV="{real_uv}"\n'
+                'if [[ "$1" == "python" && "$2" == "find" ]]; then\n'
+                '  exec "$REAL_UV" python find "${@:3}"\n'
+                'fi\n'
+                'if [[ "$1" == "python" && "$2" == "install" ]]; then\n'
+                '  exit 0\n'
+                'fi\n'
+                'if [[ "$1" == "tool" && "$2" == "install" ]]; then\n'
+                '  exec "$REAL_UV" tool install "${@:3}"\n'
+                'fi\n'
+                'exec "$REAL_UV" "$@"\n',
+                encoding='utf-8',
+            )
+            uv_wrapper.chmod(0o755)
+
+            env = _subprocess_env(
+                {
+                    'HOME': str(home),
+                    'PATH': os.pathsep.join(
+                        [str(fake_bin), str(local_bin), '/usr/bin', '/bin'],
+                    ),
+                },
+            )
+            completed = subprocess.run(
+                ['bash', str(INSTALL_SH)],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+                env=env,
+            )
+            self.assertEqual(
+                completed.returncode,
+                0,
+                msg=completed.stdout + completed.stderr,
+            )
+            self.assertTrue((local_bin / 'omcp').exists())
+            self.assertFalse(legacy.exists())
 
     def test_shipped_omcp_package_compiles_on_python_3_12(self) -> None:
         """Shipped ``omcp`` sources must parse on Python 3.12 (``uv tool install`` default)."""
@@ -234,17 +331,17 @@ class TestInstallSh(OTestCase):
                 0,
                 msg=install.stdout + install.stderr,
             )
-            omcp_next = tool_bin / 'omcp-next'
-            self.assertTrue(omcp_next.exists())
+            omcp_bin = tool_bin / 'omcp'
+            self.assertTrue(omcp_bin.exists())
             version = subprocess.run(
-                [str(omcp_next), '--version'],
+                [str(omcp_bin), '--version'],
                 capture_output=True,
                 text=True,
                 check=False,
                 env=_subprocess_env(),
             )
             self.assertEqual(version.returncode, 0, msg=version.stdout + version.stderr)
-            self.assertEqual(version.stdout.strip(), f'omcp-next {archived_version}')
+            self.assertEqual(version.stdout.strip(), f'omcp {archived_version}')
             installed_roots = list(tool_root.glob('omcp/lib/python*/site-packages/omcp'))
             self.assertEqual(len(installed_roots), 1)
             probe_dockerfile = installed_roots[0] / 'servers' / 'probe' / 'Dockerfile'
@@ -256,14 +353,14 @@ class TestInstallSh(OTestCase):
             init_env.pop('XDG_CONFIG_HOME', None)
             init_env.pop('XDG_STATE_HOME', None)
             init_run = subprocess.run(
-                [str(omcp_next), 'init'],
+                [str(omcp_bin), 'init'],
                 env=init_env,
                 capture_output=True,
                 text=True,
                 check=False,
             )
             self.assertEqual(init_run.returncode, 0, msg=init_run.stdout + init_run.stderr)
-            servers_yml = isolated_home / '.config' / 'omcp-next' / 'servers.yml'
+            servers_yml = isolated_home / '.config' / 'omcp' / 'servers.yml'
             self.assertTrue(servers_yml.is_file())
             catalog_text = servers_yml.read_text(encoding='utf-8')
             self.assertIn('probe', catalog_text)

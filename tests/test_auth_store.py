@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for omcp-next atomic grant writes and deletes."""
+"""Tests for omcp atomic grant writes and deletes."""
 
 import stat
 import tempfile

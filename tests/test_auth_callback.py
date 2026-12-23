@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for the omcp-next OAuth callback listener on port 9299."""
+"""Tests for the omcp OAuth callback listener on port 9199."""
 
 import socket
 import threading
@@ -90,7 +90,7 @@ class TestAuthCallback(OTestCase):
         self.assertIsInstance(errors[0], AuthError)
 
     def test_callback_busy_port_raises(self) -> None:
-        """When port 9299 is already bound, ``wait_for_callback`` raises ``AuthError``."""
+        """When the callback port is already bound, ``wait_for_callback`` raises ``AuthError``."""
         blocker = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         blocker.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         blocker.bind(('127.0.0.1', CALLBACK_PORT))

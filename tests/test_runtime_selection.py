@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for omcp-next runtime instance selection."""
+"""Tests for omcp runtime instance selection."""
 
 from django.test import tag
 

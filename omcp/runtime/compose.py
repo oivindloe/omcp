@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Render omcp-next Compose YAML fragments for enabled catalog instances."""
+"""Render omcp Compose YAML fragments for enabled catalog instances."""
 
 from pathlib import Path
 
@@ -15,7 +15,7 @@ from omcp.runtime.errors import RuntimePlanError
 from omcp.runtime.package import auth_proxy_root, servers_root
 from omcp.runtime.static_auth import static_auth_env_names
 
-COMPOSE_PROJECT = 'omcp-next'
+COMPOSE_PROJECT = 'omcp'
 
 PINNED_KUBERNETES_IMAGE = 'ghcr.io/containers/kubernetes-mcp-server:v0.0.66'
 PINNED_GRAFANA_IMAGE = 'grafana/mcp-grafana:0.15.2'
@@ -131,7 +131,7 @@ _DRIVE_ENV = """\
 
 
 def render_base() -> str:
-    """Return ``name: omcp-next``."""
+    """Return ``name: omcp``."""
     return f'name: {COMPOSE_PROJECT}\n'
 
 

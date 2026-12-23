@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Host readiness checks for ``omcp-next doctor``."""
+"""Host readiness checks for ``omcp doctor``."""
 
 import os
 import secrets
@@ -25,7 +25,7 @@ from omcp.runtime.selection import resolve_working_set
 
 MOUNT_TIMEOUT_SECONDS = 180
 MARKER_NAME = '.doctor-mount'
-CALLBACK_PORT = 9299
+CALLBACK_PORT = 9199
 MOUNT_PYTHON = 'print(open("/omcp-doctor/marker", encoding="utf-8").read(), end="")'
 _LOOPBACK_HOSTS = frozenset({'localhost', '127.0.0.1', '::1'})
 
@@ -159,7 +159,7 @@ def run_doctor(
 ) -> int:
     """Run doctor checks and return the process exit code."""
     if sys.platform not in ('linux', 'darwin'):
-        click.echo('omcp-next doctor supports Linux and macOS only.', err=True)
+        click.echo('omcp doctor supports Linux and macOS only.', err=True)
         return 1
     try:
         cfg = config_home()

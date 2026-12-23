@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for Docker runtime commands on the omcp-next CLI."""
+"""Tests for Docker runtime commands on the omcp CLI."""
 
 import io
 import os
@@ -114,7 +114,7 @@ class TestRuntimeCommands(OTestCase):
         stdout = io.StringIO()
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            with patch.object(sys, 'argv', ['omcp-next', *args]):
+            with patch.object(sys, 'argv', ['omcp', *args]):
                 try:
                     with self.captureStdout() as out:
                         cli.main(args, standalone_mode=False)
@@ -149,14 +149,14 @@ class TestRuntimeCommands(OTestCase):
         argv = self._last_argv()
         self.assertIn('--watch', argv)
 
-    def test_down_targets_project_omcp_next(self) -> None:
-        """``down`` targets the omcp-next Compose project."""
+    def test_down_targets_project_omcp(self) -> None:
+        """``down`` targets the omcp Compose project."""
         self._write_catalog(_PROBE_YAML)
         code, _stdout, _stderr = self._invoke(['down'])
         self.assertEqual(code, 0)
         argv = self._last_argv()
         self.assertIn('-p', argv)
-        self.assertIn('omcp-next', argv)
+        self.assertIn('omcp', argv)
         self.assertIn('down', argv)
 
     def test_runtime_commands_do_not_use_local_mcp(self) -> None:
@@ -185,7 +185,7 @@ class TestRuntimeCommands(OTestCase):
         self.mock_require_docker.side_effect = RuntimePlanError('docker not found on PATH')
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            with patch.object(sys, 'argv', ['omcp-next', 'up', '-d']):
+            with patch.object(sys, 'argv', ['omcp', 'up', '-d']):
                 with self.assertRaises(SystemExit) as raised:
                     with self.captureStdout():
                         cli.main(['up', '-d'], standalone_mode=False)
@@ -209,7 +209,7 @@ profiles:
         )
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            with patch.object(sys, 'argv', ['omcp-next', 'up', '-d']):
+            with patch.object(sys, 'argv', ['omcp', 'up', '-d']):
                 with self.assertRaises(SystemExit) as raised:
                     with self.captureStdout():
                         cli.main(['up', '-d'], standalone_mode=False)
@@ -371,7 +371,7 @@ class TestRuntimeCommandsDockerGate(OTestCase):
         stdout = io.StringIO()
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            with patch.object(sys, 'argv', ['omcp-next', *args]):
+            with patch.object(sys, 'argv', ['omcp', *args]):
                 try:
                     with self.captureStdout() as out:
                         cli.main(args, standalone_mode=False)

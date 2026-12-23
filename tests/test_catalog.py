@@ -89,19 +89,19 @@ profiles:
         catalog = load_catalog_text(text)
         self.assertIn('fpa-circuit', catalog.servers)
 
-    def test_loader_accepts_port_9199(self) -> None:
-        """Port 9199 is allowed in spec 2."""
+    def test_loader_rejects_port_9199(self) -> None:
+        """Port 9199 is reserved for the OAuth callback listener."""
         text = """\
 servers:
-  probe-alt:
+  probe-9199:
     type: probe
     port: 9199
 profiles:
   default:
-    - probe-alt
+    - probe-9199
 """
-        catalog = load_catalog_text(text)
-        self.assertEqual(catalog.servers['probe-alt'].port, 9199)
+        with self.assertRaisesRegex(CatalogError, r'probe-9199.*9199'):
+            load_catalog_text(text)
 
     def test_loader_accepts_port_9198(self) -> None:
         """Port 9198 remains valid for catalog instances."""
@@ -117,8 +117,8 @@ profiles:
         catalog = load_catalog_text(text)
         self.assertEqual(catalog.servers['probe-9198'].port, 9198)
 
-    def test_loader_rejects_port_9299(self) -> None:
-        """Port 9299 is reserved for the OAuth callback listener."""
+    def test_loader_accepts_port_9299(self) -> None:
+        """Port 9299 is allowed for catalog instances after cutover."""
         text = """\
 servers:
   probe-9299:
@@ -128,8 +128,8 @@ profiles:
   default:
     - probe-9299
 """
-        with self.assertRaisesRegex(CatalogError, r'probe-9299.*9299'):
-            load_catalog_text(text)
+        catalog = load_catalog_text(text)
+        self.assertEqual(catalog.servers['probe-9299'].port, 9299)
 
     def test_service_name_for_type_suffix_and_oauth(self) -> None:
         """Compose service names follow type, suffix, and oauth instance rules."""

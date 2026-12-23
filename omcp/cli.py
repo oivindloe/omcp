@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""omcp-next command-line interface."""
+"""omcp command-line interface."""
 
 import os
 from collections.abc import Iterable
@@ -161,7 +161,7 @@ def _run_runtime_compose(
 )
 @click.version_option(
     __version__,
-    prog_name='omcp-next',
+    prog_name='omcp',
     message='%(prog)s %(version)s',
 )
 @click.option('--profile', default='default', show_default=True, help='Catalog profile to run.')
@@ -178,7 +178,7 @@ def cli(
     show_cursor: bool,
     show_claude: bool,
 ) -> None:
-    """omcp-next — public omcp CLI."""
+    """omcp — public omcp CLI."""
     ctx.ensure_object(dict)
     ctx.obj['profile'] = profile
     ctx.obj['only'] = only
@@ -201,7 +201,7 @@ def identity() -> None:
         click.echo(str(exc), err=True)
         raise SystemExit(1) from None
     click.echo('product: omcp')
-    click.echo('command: omcp-next')
+    click.echo('command: omcp')
     click.echo(f'config_home: {cfg}')
     click.echo(f'state_home: {state}')
 
@@ -337,7 +337,7 @@ def _auth_status(instance_filter: str | None) -> None:
 )
 @click.pass_context
 def auth(ctx: click.Context) -> None:
-    """Manage omcp-next credentials."""
+    """Manage omcp credentials."""
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
         ctx.exit(0)
@@ -462,5 +462,5 @@ _runtime_command('rebuild', refresh_hosted=True)
 
 
 def main() -> None:
-    """Console entry point for the ``omcp-next`` script."""
+    """Console entry point for the ``omcp`` script."""
     cli()  # pylint: disable=no-value-for-parameter
