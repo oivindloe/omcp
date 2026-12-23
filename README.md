@@ -2,15 +2,13 @@
 
 Public CLI for **omcp-next** — a small standalone tool you can install without cloning this repository.
 
-## Install (Linux)
+## Install (Linux and macOS)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/oivindloe/omcp/main/install.sh | bash
 ```
 
-This release targets **Linux only**. macOS support is planned later.
-
-The installer downloads the published source archive, installs `omcp-next` with [uv](https://docs.astral.sh/uv/), and does not write configuration on disk. Ensure `$HOME/.local/bin` is on your `PATH` (the script warns if it is not).
+The installer accepts **Linux** and **macOS**. It downloads the published source archive, installs `omcp-next` with [uv](https://docs.astral.sh/uv/), and does **not** install Docker or write omcp-next configuration on disk. Ensure `$HOME/.local/bin` is on your `PATH` (the script warns if it is not).
 
 After install, confirm the tool:
 
@@ -20,7 +18,18 @@ omcp-next --version
 omcp-next identity
 ```
 
-`identity` prints the product name, command name, and the absolute paths to your **config home** and **state home** (`~/.config/omcp-next` and `~/.local/state/omcp-next` by default, or under `XDG_CONFIG_HOME` / `XDG_STATE_HOME` when those are set). It does not create those directories.
+### Config and state homes
+
+`identity` prints the product name, command name, and the absolute paths to your **config home** and **state home**. It does not create those directories.
+
+| Platform | Default config home | Default state home |
+| --- | --- | --- |
+| Linux | `$HOME/.config/omcp-next` | `$HOME/.local/state/omcp-next` |
+| macOS | `$HOME/Library/Application Support/omcp-next` | `$HOME/Library/Caches/omcp-next` |
+
+When **`XDG_CONFIG_HOME`** or **`XDG_STATE_HOME`** is set to a non-empty **absolute** path, that value replaces the platform default base (the leaf directory is still `omcp-next`). Empty XDG values count as unset. **`XDG_CACHE_HOME` is ignored** for state-home resolution.
+
+On macOS, the system may purge files under `Library/Caches`; treat the state home as regenerable (Compose plans and generated fragments can be recreated with runtime commands). **Apple Silicon and Intel** Macs both use the same layout: omcp-next talks to whatever Docker **daemon** you run (for example **Docker Desktop** or **Colima**), not to a Linux-vs-Darwin distinction inside the tool.
 
 ## Catalog commands
 
@@ -113,9 +122,25 @@ omcp-next auth logout <instance>
 
 ## Docker runtime
 
-**Docker** and **Docker Compose** are required for runtime commands such as `up`. The Linux `install.sh` script installs **omcp-next** only; it does **not** install Docker or start containers.
+**Docker** and **Docker Compose** must be installed separately. Any engine that provides a normal `docker` CLI, the Compose plugin, and a reachable daemon works (for example **Docker Desktop** or **Colima** on macOS, or the distro packages on Linux). `install.sh` installs **omcp-next** only.
+
+Runtime commands call **`require_docker()`**: the `docker` binary must be on `PATH`, `docker compose version` must succeed, and `docker info` must reach the daemon. If any probe fails, runtime commands exit before starting Compose.
 
 Runtime state lives under the **state home** (`identity` prints the path). When you run a runtime command, omcp-next creates that directory if needed, writes generated Compose fragments under `<state_home>/generated/`, and may write a private `<state_home>/.env` for secrets (mode `0600`). Docker Compose project name is **`omcp-next`**. Secrets are passed with Compose `--env-file`; service YAML references env key names, not secret values.
+
+### Doctor
+
+Before your first `up` on a new machine, run a host check with the same selection options as runtime commands:
+
+```bash
+omcp-next doctor
+omcp-next --profile default doctor
+omcp-next --only probe doctor
+```
+
+`doctor` ensures the catalog exists (writing the generic starter catalog when `servers.yml` is missing), then verifies Docker CLI, Compose, daemon reachability, that the config home can be bind-mounted into a container, and that **callback port `9299`** and **each selected catalog port** are free on `127.0.0.1`. It does not start Compose project `omcp-next` or create the state home.
+
+Doctor reads `$HOME/.kube/config` when present and prints **informational or caution lines** on stderr (for example when a cluster `server` URL uses loopback `127.0.0.1`, `localhost`, or `::1`). That does not change the file or fail doctor. Runtime Kubernetes behavior still dials kubeconfig servers as written.
 
 ### Selection
 

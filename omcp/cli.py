@@ -35,6 +35,7 @@ from omcp.catalog import (
     load_catalog,
     profiles_for_server,
 )
+from omcp.doctor import run_doctor
 from omcp.paths import PathConfigError, config_home, state_home
 from omcp.runtime.client_config import show_claude as print_claude_config
 from omcp.runtime.client_config import show_cursor as print_cursor_config
@@ -218,6 +219,29 @@ def _load_user_catalog() -> tuple[Path, Catalog]:
         click.echo(str(exc), err=True)
         raise SystemExit(1) from None
     return catalog_path, catalog
+
+
+@cli.command()
+@click.pass_context
+def doctor(ctx: click.Context) -> None:
+    """Check Docker, config bind mounts, and host ports for the selection."""
+    try:
+        code = run_doctor(
+            profile=ctx.obj['profile'],
+            only=ctx.obj['only'],
+            exclude=ctx.obj['exclude'],
+            env_servers=os.environ.get('MCP_SERVERS', ''),
+        )
+    except PathConfigError as exc:
+        click.echo(str(exc), err=True)
+        raise SystemExit(1) from None
+    except CatalogError as exc:
+        click.echo(str(exc), err=True)
+        raise SystemExit(1) from None
+    except RuntimePlanError as exc:
+        click.echo(str(exc), err=True)
+        raise SystemExit(1) from None
+    raise SystemExit(code)
 
 
 @cli.command()

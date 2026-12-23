@@ -94,6 +94,7 @@ class TestOmcpNextCli(OTestCase):
         os.environ['HOME'] = str(self.isolated_home)
         os.environ.pop('XDG_CONFIG_HOME', None)
         os.environ.pop('XDG_STATE_HOME', None)
+        os.environ.pop('XDG_CACHE_HOME', None)
 
         def _restore_environ() -> None:
             os.environ.clear()
@@ -132,6 +133,7 @@ class TestOmcpNextCli(OTestCase):
         self.assertIn('up', out)
         self.assertIn('down', out)
         self.assertIn('rebuild', out)
+        self.assertIn('doctor', out)
 
     def test_short_help_exits_zero(self) -> None:
         """``-h`` exits zero."""
@@ -144,12 +146,12 @@ class TestOmcpNextCli(OTestCase):
         self.assertEqual(code, 0)
         self.assertIn('identity', out)
 
-    def test_version_prints_omcp_next_0_4_0(self) -> None:
+    def test_version_prints_omcp_next_0_5_0(self) -> None:
         """``--version`` prints the locked version line."""
         code = self._invoke(['--version'])
         out = self._stdout(['--version'])
         self.assertEqual(code, 0)
-        self.assertEqual(out, 'omcp-next 0.4.0\n')
+        self.assertEqual(out, 'omcp-next 0.5.0\n')
 
     def test_auth_help_lists_login_status_refresh_and_logout(self) -> None:
         """``auth --help`` documents login, status, refresh, and logout."""
@@ -160,6 +162,26 @@ class TestOmcpNextCli(OTestCase):
         self.assertIn('status', out)
         self.assertIn('refresh', out)
         self.assertIn('logout', out)
+
+    def test_identity_on_darwin_prints_apple_homes(self) -> None:
+        """``identity`` on Darwin prints the four locked lines with Apple homes."""
+        expected_config = (self.isolated_home / 'Library' / 'Application Support' / 'omcp-next').resolve()
+        expected_state = (self.isolated_home / 'Library' / 'Caches' / 'omcp-next').resolve()
+        with patch.object(sys, 'platform', 'darwin'):
+            code = self._invoke(['identity'])
+            out = self._stdout(['identity'])
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            out,
+            (
+                'product: omcp\n'
+                'command: omcp-next\n'
+                f"config_home: {expected_config}\n"
+                f"state_home: {expected_state}\n"
+            ),
+        )
+        self.assertFalse(expected_config.exists())
+        self.assertFalse(expected_state.exists())
 
     def test_identity_prints_product_command_and_both_homes(self) -> None:
         """``identity`` prints the four locked lines with absolute homes."""
