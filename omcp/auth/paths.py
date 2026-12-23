@@ -12,7 +12,7 @@ import re
 
 from omcp.auth.errors import AuthError
 
-CALLBACK_PORT = 9299
+CALLBACK_PORT = 9199
 
 _SHORT_APP_NAME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
 

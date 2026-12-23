@@ -252,9 +252,9 @@ class TestOmcpDoctor(OTestCase):
         self.assertEqual(code, 0, msg=_stderr)
 
     def test_occupied_callback_port_makes_doctor_exit_nonzero(self) -> None:
-        """Callback port ``9299`` must be free on the host during doctor."""
+        """Callback port ``9199`` must be free on the host during doctor."""
         self._write_catalog(_PROBE_YAML)
-        sock = _listen_on_loopback(9299)
+        sock = _listen_on_loopback(9199)
         self.addCleanup(sock.close)
         code, _stdout, _stderr = self._invoke(['doctor'])
         self.assertNotEqual(code, 0)
@@ -270,7 +270,7 @@ class TestOmcpDoctor(OTestCase):
         self.assertIn('9298', stderr)
 
     def test_doctor_does_not_invoke_compose_project(self) -> None:
-        """Doctor does not start Compose project ``omcp-next``."""
+        """Doctor does not start Compose project ``omcp``."""
         recorded: list[list[str]] = []
         cfg = config_home()
         cfg.mkdir(parents=True, exist_ok=True)
@@ -291,6 +291,7 @@ class TestOmcpDoctor(OTestCase):
         for argv in recorded:
             self.assertNotIn('up', argv)
             if '-p' in argv:
+                self.assertIn('omcp', argv)
                 self.assertNotIn('omcp-next', argv)
 
     def test_doctor_only_with_exclude_exits_before_docker(self) -> None:

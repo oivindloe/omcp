@@ -93,7 +93,7 @@ class TestRuntimeCompose(OTestCase):
             state_home=state_home(),
             home=self.isolated_home,
         )
-        self.assertIn('name: omcp-next', base)
+        self.assertIn('name: omcp', base)
         self.assertIn('127.0.0.1:9298', fragment)
         self.assertIn(str(servers_root()), fragment)
         self.assertIn('MCP_HTTP_PORT', fragment)
@@ -300,7 +300,7 @@ profiles:
 servers:
   kubernetes:
     type: kubernetes
-    port: 9199
+    port: 9299
 profiles:
   default:
     - kubernetes
@@ -327,7 +327,7 @@ profiles:
 servers:
   kubernetes:
     type: kubernetes
-    port: 9199
+    port: 9299
 profiles:
   default:
     - kubernetes
@@ -359,7 +359,7 @@ profiles:
 servers:
   kubernetes:
     type: kubernetes
-    port: 9199
+    port: 9299
 profiles:
   default:
     - kubernetes
@@ -386,7 +386,7 @@ profiles:
 servers:
   kubernetes:
     type: kubernetes
-    port: 9199
+    port: 9299
 profiles:
   default:
     - kubernetes
@@ -423,8 +423,8 @@ profiles:
         self.assertTrue((plan.generated_dir / 'base.yml').is_file())
         self.assertFalse((plan.generated_dir / 'grafana.yml').exists())
 
-    def test_compose_project_is_not_local_mcp(self) -> None:
-        """Generated compose names project ``omcp-next``, not the legacy compose project."""
+    def test_compose_project_is_omcp(self) -> None:
+        """Generated compose names project ``omcp``, not the legacy compose project."""
         enabled = self._enabled_from_yaml(_PROBE_YAML)
         plan = write_compose_plan(
             enabled,
@@ -434,5 +434,6 @@ profiles:
         )
         combined = (plan.generated_dir / 'base.yml').read_text(encoding='utf-8')
         combined += (plan.generated_dir / 'probe.yml').read_text(encoding='utf-8')
+        self.assertIn('name: omcp', combined)
         legacy_compose_project = 'local' + '-mcp'
         self.assertNotIn(legacy_compose_project, combined)

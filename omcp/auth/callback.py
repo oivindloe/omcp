@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Local OAuth callback listener on loopback port 9299."""
+"""Local OAuth callback listener on loopback port 9199."""
 
 import http.server
 import threading

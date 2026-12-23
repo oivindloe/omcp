@@ -149,14 +149,14 @@ class TestRuntimeCommands(OTestCase):
         argv = self._last_argv()
         self.assertIn('--watch', argv)
 
-    def test_down_targets_project_omcp_next(self) -> None:
-        """``down`` targets the omcp-next Compose project."""
+    def test_down_targets_project_omcp(self) -> None:
+        """``down`` targets the omcp Compose project."""
         self._write_catalog(_PROBE_YAML)
         code, _stdout, _stderr = self._invoke(['down'])
         self.assertEqual(code, 0)
         argv = self._last_argv()
         self.assertIn('-p', argv)
-        self.assertIn('omcp-next', argv)
+        self.assertIn('omcp', argv)
         self.assertIn('down', argv)
 
     def test_runtime_commands_do_not_use_local_mcp(self) -> None:
