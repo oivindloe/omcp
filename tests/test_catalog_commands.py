@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for omcp-next catalog subcommands."""
+"""Tests for omcp catalog subcommands."""
 
 import contextlib
 import io
@@ -54,7 +54,7 @@ profiles:
 
 
 @tag('omcp')
-class TestOmcpNextCatalogCommands(OTestCase):
+class TestOmcpCatalogCommands(OTestCase):
     """init, list-servers, and list-profiles behavior."""
 
     isolated_home: Path

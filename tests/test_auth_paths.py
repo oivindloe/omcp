@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for omcp-next auth credential path resolution."""
+"""Tests for omcp auth credential path resolution."""
 
 import os
 import tempfile

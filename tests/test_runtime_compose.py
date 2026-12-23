@@ -93,7 +93,7 @@ class TestRuntimeCompose(OTestCase):
             state_home=state_home(),
             home=self.isolated_home,
         )
-        self.assertIn('name: omcp', base)
+        self.assertEqual(base, 'name: omcp\n')
         self.assertIn('127.0.0.1:9298', fragment)
         self.assertIn(str(servers_root()), fragment)
         self.assertIn('MCP_HTTP_PORT', fragment)
@@ -432,8 +432,9 @@ profiles:
             state_home=state_home(),
             home=self.isolated_home,
         )
-        combined = (plan.generated_dir / 'base.yml').read_text(encoding='utf-8')
-        combined += (plan.generated_dir / 'probe.yml').read_text(encoding='utf-8')
-        self.assertIn('name: omcp', combined)
+        base_yml = (plan.generated_dir / 'base.yml').read_text(encoding='utf-8')
+        combined = base_yml + (plan.generated_dir / 'probe.yml').read_text(encoding='utf-8')
+        self.assertEqual(base_yml, 'name: omcp\n')
+        self.assertNotIn('omcp-next', combined)
         legacy_compose_project = 'local' + '-mcp'
         self.assertNotIn(legacy_compose_project, combined)

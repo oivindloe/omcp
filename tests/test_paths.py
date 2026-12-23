@@ -23,7 +23,7 @@ from omcp.paths import PathConfigError, config_home, state_home  # noqa: E402
 
 
 @tag('omcp')
-class TestOmcpNextPaths(OTestCase):
+class TestOmcpPaths(OTestCase):
     """XDG-aware ``config_home`` and ``state_home`` without creating directories."""
 
     isolated_home: Path

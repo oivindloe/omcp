@@ -71,7 +71,7 @@ class TestInstallSh(OTestCase):
     """Static and guarded checks for ``install.sh`` without live installs."""
 
     def test_install_sh_rejects_freebsd_uname_without_curl(self) -> None:
-        """FreeBSD uname exits before ``curl`` and does not install omcp-next."""
+        """FreeBSD uname exits before ``curl`` and does not install ``omcp``."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             fake_bin = tmp_path / 'bin'

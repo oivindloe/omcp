@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for omcp-next catalog auth kind classification."""
+"""Tests for omcp catalog auth kind classification."""
 
 import os
 import tempfile

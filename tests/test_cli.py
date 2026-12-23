@@ -80,7 +80,7 @@ def _olib_imports_in_sources(paths: list[Path]) -> list[str]:
 
 
 @tag('omcp')
-class TestOmcpNextCli(OTestCase):
+class TestOmcpCli(OTestCase):
     """Click CLI contract for ``omcp``."""
 
     isolated_home: Path
@@ -127,7 +127,8 @@ class TestOmcpNextCli(OTestCase):
         code = self._invoke(['--help'])
         out = self._stdout(['--help'])
         self.assertEqual(code, 0)
-        self.assertIn('omcp', out)
+        self.assertIn('omcp — public omcp CLI.', out)
+        self.assertNotIn('omcp-next', out)
         self.assertIn('identity', out)
         self.assertIn('auth', out)
         self.assertIn('up', out)
