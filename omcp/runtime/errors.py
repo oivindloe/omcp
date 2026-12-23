@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Runtime planning failures surfaced to the omcp-next CLI."""
+"""Runtime planning failures surfaced to the omcp CLI."""
 
 
 class RuntimePlanError(Exception):

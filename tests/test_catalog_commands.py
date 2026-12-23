@@ -77,13 +77,13 @@ class TestOmcpNextCatalogCommands(OTestCase):
 
     @property
     def config_home(self) -> Path:
-        """Default omcp-next config home for the isolated ``HOME``."""
-        return self.isolated_home / '.config' / 'omcp-next'
+        """Default omcp config home for the isolated ``HOME``."""
+        return self.isolated_home / '.config' / 'omcp'
 
     @property
     def state_home(self) -> Path:
-        """Default omcp-next state home for the isolated ``HOME``."""
-        return self.isolated_home / '.local' / 'state' / 'omcp-next'
+        """Default omcp state home for the isolated ``HOME``."""
+        return self.isolated_home / '.local' / 'state' / 'omcp'
 
     def _invoke(self, args: list[str]) -> tuple[int, str]:
         """Run the Click group and return exit code and captured stdout."""

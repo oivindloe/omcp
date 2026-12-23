@@ -4,4 +4,4 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""omcp-next Docker runtime package (compose generation and CLI wiring)."""
+"""omcp Docker runtime package (compose generation and CLI wiring)."""

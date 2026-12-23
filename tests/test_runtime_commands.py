@@ -114,7 +114,7 @@ class TestRuntimeCommands(OTestCase):
         stdout = io.StringIO()
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            with patch.object(sys, 'argv', ['omcp-next', *args]):
+            with patch.object(sys, 'argv', ['omcp', *args]):
                 try:
                     with self.captureStdout() as out:
                         cli.main(args, standalone_mode=False)
@@ -185,7 +185,7 @@ class TestRuntimeCommands(OTestCase):
         self.mock_require_docker.side_effect = RuntimePlanError('docker not found on PATH')
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            with patch.object(sys, 'argv', ['omcp-next', 'up', '-d']):
+            with patch.object(sys, 'argv', ['omcp', 'up', '-d']):
                 with self.assertRaises(SystemExit) as raised:
                     with self.captureStdout():
                         cli.main(['up', '-d'], standalone_mode=False)
@@ -209,7 +209,7 @@ profiles:
         )
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            with patch.object(sys, 'argv', ['omcp-next', 'up', '-d']):
+            with patch.object(sys, 'argv', ['omcp', 'up', '-d']):
                 with self.assertRaises(SystemExit) as raised:
                     with self.captureStdout():
                         cli.main(['up', '-d'], standalone_mode=False)
@@ -371,7 +371,7 @@ class TestRuntimeCommandsDockerGate(OTestCase):
         stdout = io.StringIO()
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            with patch.object(sys, 'argv', ['omcp-next', *args]):
+            with patch.object(sys, 'argv', ['omcp', *args]):
                 try:
                     with self.captureStdout() as out:
                         cli.main(args, standalone_mode=False)

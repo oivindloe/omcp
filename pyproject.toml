@@ -1,6 +1,6 @@
 [project]
 name = "omcp"
-version = "0.5.0"
+version = "0.6.0"
 description = "Public omcp CLI"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -12,7 +12,7 @@ dependencies = ["click", "pyyaml", "httpx"]
 Homepage = "https://github.com/oivindloe/omcp"
 
 [project.scripts]
-omcp-next = "omcp.cli:main"
+omcp = "omcp.cli:main"
 
 [build-system]
 requires = ["hatchling"]

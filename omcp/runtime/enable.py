@@ -166,16 +166,16 @@ def _instance_enabled(
             path = binding.credential_path
             if path is not None and dropbox_grant_presence(path) == Presence.PRESENT:
                 return True, ''
-            return False, f'skipping {instance} (run omcp-next auth login {instance})'
+            return False, f'skipping {instance} (run omcp auth login {instance})'
         path = binding.credential_path
         if path is not None and _google_ok(server, path):
             return True, ''
-        return False, f'skipping {instance} (run omcp-next auth login {instance})'
+        return False, f'skipping {instance} (run omcp auth login {instance})'
 
     if binding.kind == AuthKind.HOSTED_OAUTH:
         path = binding.credential_path
         if path is None:
-            return False, f'skipping {instance} (run omcp-next auth login {instance})'
+            return False, f'skipping {instance} (run omcp auth login {instance})'
         if refresh_hosted and _should_refresh_hosted(path):
             try:
                 refresh_instance(binding, config_home=config_home, home=home)
@@ -183,7 +183,7 @@ def _instance_enabled(
                 pass
         if _hosted_access_usable(path):
             return True, ''
-        return False, f'skipping {instance} (run omcp-next auth login {instance})'
+        return False, f'skipping {instance} (run omcp auth login {instance})'
 
     if binding.kind == AuthKind.NONE:
         return True, ''

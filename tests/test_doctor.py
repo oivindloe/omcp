@@ -172,7 +172,7 @@ class TestOmcpDoctor(OTestCase):
         stdout = io.StringIO()
         stderr = io.StringIO()
         with redirect_stderr(stderr):
-            with patch.object(sys, 'argv', ['omcp-next', *args]):
+            with patch.object(sys, 'argv', ['omcp', *args]):
                 try:
                     with self.captureStdout() as out:
                         cli.main(args, standalone_mode=False)

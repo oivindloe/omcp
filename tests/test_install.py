@@ -105,7 +105,7 @@ class TestInstallSh(OTestCase):
             self.assertNotEqual(completed.returncode, 0)
             if curl_log.is_file():
                 self.assertEqual(curl_log.read_text(encoding='utf-8'), '')
-            self.assertFalse((home / '.local' / 'bin' / 'omcp-next').exists())
+            self.assertFalse((home / '.local' / 'bin' / 'omcp').exists())
 
     def test_install_sh_darwin_uname_reaches_archive_url(self) -> None:
         """Darwin uname reaches the GitHub archive download before failing."""
@@ -234,17 +234,17 @@ class TestInstallSh(OTestCase):
                 0,
                 msg=install.stdout + install.stderr,
             )
-            omcp_next = tool_bin / 'omcp-next'
-            self.assertTrue(omcp_next.exists())
+            omcp_bin = tool_bin / 'omcp'
+            self.assertTrue(omcp_bin.exists())
             version = subprocess.run(
-                [str(omcp_next), '--version'],
+                [str(omcp_bin), '--version'],
                 capture_output=True,
                 text=True,
                 check=False,
                 env=_subprocess_env(),
             )
             self.assertEqual(version.returncode, 0, msg=version.stdout + version.stderr)
-            self.assertEqual(version.stdout.strip(), f'omcp-next {archived_version}')
+            self.assertEqual(version.stdout.strip(), f'omcp {archived_version}')
             installed_roots = list(tool_root.glob('omcp/lib/python*/site-packages/omcp'))
             self.assertEqual(len(installed_roots), 1)
             probe_dockerfile = installed_roots[0] / 'servers' / 'probe' / 'Dockerfile'
@@ -256,14 +256,14 @@ class TestInstallSh(OTestCase):
             init_env.pop('XDG_CONFIG_HOME', None)
             init_env.pop('XDG_STATE_HOME', None)
             init_run = subprocess.run(
-                [str(omcp_next), 'init'],
+                [str(omcp_bin), 'init'],
                 env=init_env,
                 capture_output=True,
                 text=True,
                 check=False,
             )
             self.assertEqual(init_run.returncode, 0, msg=init_run.stdout + init_run.stderr)
-            servers_yml = isolated_home / '.config' / 'omcp-next' / 'servers.yml'
+            servers_yml = isolated_home / '.config' / 'omcp' / 'servers.yml'
             self.assertTrue(servers_yml.is_file())
             catalog_text = servers_yml.read_text(encoding='utf-8')
             self.assertIn('probe', catalog_text)

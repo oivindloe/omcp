@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Host readiness checks for ``omcp-next doctor``."""
+"""Host readiness checks for ``omcp doctor``."""
 
 import os
 import secrets
@@ -159,7 +159,7 @@ def run_doctor(
 ) -> int:
     """Run doctor checks and return the process exit code."""
     if sys.platform not in ('linux', 'darwin'):
-        click.echo('omcp-next doctor supports Linux and macOS only.', err=True)
+        click.echo('omcp doctor supports Linux and macOS only.', err=True)
         return 1
     try:
         cfg = config_home()

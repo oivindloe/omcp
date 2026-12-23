@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Filesystem paths used by the omcp-next CLI."""
+"""Filesystem paths used by the omcp CLI."""
 
 import os
 import pathlib
@@ -51,11 +51,11 @@ def config_home() -> pathlib.Path:
     """Return the absolute config home without creating it."""
     home = _require_home()
     base = _xdg_base('XDG_CONFIG_HOME', _default_config_base(home))
-    return (base / 'omcp-next').resolve()
+    return (base / 'omcp').resolve()
 
 
 def state_home() -> pathlib.Path:
     """Return the absolute state home without creating it."""
     home = _require_home()
     base = _xdg_base('XDG_STATE_HOME', _default_state_base(home))
-    return (base / 'omcp-next').resolve()
+    return (base / 'omcp').resolve()

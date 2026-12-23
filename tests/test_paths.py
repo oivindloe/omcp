@@ -4,7 +4,7 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for omcp-next config and state home resolution."""
+"""Tests for omcp config and state home resolution."""
 
 import os
 import sys
@@ -47,8 +47,8 @@ class TestOmcpNextPaths(OTestCase):
 
     def test_homes_default_from_home(self) -> None:
         """Default homes derive from ``HOME`` when XDG variables are unset."""
-        expected_config = (self.isolated_home / '.config' / 'omcp-next').resolve()
-        expected_state = (self.isolated_home / '.local' / 'state' / 'omcp-next').resolve()
+        expected_config = (self.isolated_home / '.config' / 'omcp').resolve()
+        expected_state = (self.isolated_home / '.local' / 'state' / 'omcp').resolve()
         self.assertEqual(config_home(), expected_config)
         self.assertEqual(state_home(), expected_state)
         self.assertFalse(expected_config.exists())
@@ -60,15 +60,15 @@ class TestOmcpNextPaths(OTestCase):
         xdg_state = self.isolated_home / 'state-override'
         os.environ['XDG_CONFIG_HOME'] = str(xdg_config)
         os.environ['XDG_STATE_HOME'] = str(xdg_state)
-        self.assertEqual(config_home(), (xdg_config / 'omcp-next').resolve())
-        self.assertEqual(state_home(), (xdg_state / 'omcp-next').resolve())
+        self.assertEqual(config_home(), (xdg_config / 'omcp').resolve())
+        self.assertEqual(state_home(), (xdg_state / 'omcp').resolve())
 
     def test_empty_xdg_values_count_as_unset(self) -> None:
         """Empty XDG values are treated as unset."""
         os.environ['XDG_CONFIG_HOME'] = ''
         os.environ['XDG_STATE_HOME'] = ''
-        expected_config = (self.isolated_home / '.config' / 'omcp-next').resolve()
-        expected_state = (self.isolated_home / '.local' / 'state' / 'omcp-next').resolve()
+        expected_config = (self.isolated_home / '.config' / 'omcp').resolve()
+        expected_state = (self.isolated_home / '.local' / 'state' / 'omcp').resolve()
         self.assertEqual(config_home(), expected_config)
         self.assertEqual(state_home(), expected_state)
 
@@ -98,8 +98,8 @@ class TestOmcpNextPaths(OTestCase):
 
     def test_darwin_homes_default_from_home(self) -> None:
         """Darwin defaults use Apple Library paths when XDG variables are unset."""
-        expected_config = (self.isolated_home / 'Library' / 'Application Support' / 'omcp-next').resolve()
-        expected_state = (self.isolated_home / 'Library' / 'Caches' / 'omcp-next').resolve()
+        expected_config = (self.isolated_home / 'Library' / 'Application Support' / 'omcp').resolve()
+        expected_state = (self.isolated_home / 'Library' / 'Caches' / 'omcp').resolve()
         with patch.object(sys, 'platform', 'darwin'):
             self.assertEqual(config_home(), expected_config)
             self.assertEqual(state_home(), expected_state)
@@ -113,15 +113,15 @@ class TestOmcpNextPaths(OTestCase):
         os.environ['XDG_CONFIG_HOME'] = str(xdg_config)
         os.environ['XDG_STATE_HOME'] = str(xdg_state)
         with patch.object(sys, 'platform', 'darwin'):
-            self.assertEqual(config_home(), (xdg_config / 'omcp-next').resolve())
-            self.assertEqual(state_home(), (xdg_state / 'omcp-next').resolve())
+            self.assertEqual(config_home(), (xdg_config / 'omcp').resolve())
+            self.assertEqual(state_home(), (xdg_state / 'omcp').resolve())
 
     def test_darwin_empty_xdg_values_use_apple_defaults(self) -> None:
         """Empty XDG values fall back to Apple defaults on Darwin."""
         os.environ['XDG_CONFIG_HOME'] = ''
         os.environ['XDG_STATE_HOME'] = ''
-        expected_config = (self.isolated_home / 'Library' / 'Application Support' / 'omcp-next').resolve()
-        expected_state = (self.isolated_home / 'Library' / 'Caches' / 'omcp-next').resolve()
+        expected_config = (self.isolated_home / 'Library' / 'Application Support' / 'omcp').resolve()
+        expected_state = (self.isolated_home / 'Library' / 'Caches' / 'omcp').resolve()
         with patch.object(sys, 'platform', 'darwin'):
             self.assertEqual(config_home(), expected_config)
             self.assertEqual(state_home(), expected_state)
@@ -144,6 +144,6 @@ class TestOmcpNextPaths(OTestCase):
         """``XDG_CACHE_HOME`` does not replace the Darwin state base."""
         cache_override = self.isolated_home / 'cache-override'
         os.environ['XDG_CACHE_HOME'] = str(cache_override)
-        expected_state = (self.isolated_home / 'Library' / 'Caches' / 'omcp-next').resolve()
+        expected_state = (self.isolated_home / 'Library' / 'Caches' / 'omcp').resolve()
         with patch.object(sys, 'platform', 'darwin'):
             self.assertEqual(state_home(), expected_state)
