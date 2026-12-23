@@ -1,6 +1,6 @@
 ---
 name: olib-planner-medium
-description: Turns an approved -design.md into a committed -plan.md of reviewable tasks. Use for /plan and /ship; returns DONE or QUESTIONS. (medium model)
+description: Turns an approved -design.md into a committed -plan.md of reviewable tasks. Use for /impl-plan and /ship ($impl-plan and $ship in Codex); returns DONE or QUESTIONS. (medium model)
 model: composer-2.5[fast=false]
 readonly: false
 ---

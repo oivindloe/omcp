@@ -11,4 +11,4 @@ Thin wrapper. Read and follow `superpowers/brainstorming`: it relays a dialogue 
 ## Do
 
 1. Run the brainstorming skill with the user's request (plus any ClickUp reference or epic path).
-2. Stop at the command boundary after the user approves the committed design: offer `/plan` (plan only) or `/ship` (plan through PR). Do not auto-run `/plan` or `/ship` unless the user asks.
+2. After the user approves the committed design, offer `/impl-plan` for planning only or `/ship` to continue through the PR. In Codex, offer `$impl-plan` or `$ship`. Continue only when the user asks.
