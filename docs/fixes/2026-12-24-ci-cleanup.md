@@ -29,3 +29,5 @@ Use the merged submodule revision that checks process ancestry when the runner r
 ## Links
 
 - [Failing GitHub Actions run](https://github.com/oivindloe/omcp/actions/runs/51430966496)
+
+- [Pull request](https://github.com/oivindloe/omcp/pull/9)
