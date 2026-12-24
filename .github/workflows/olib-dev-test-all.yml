@@ -59,14 +59,14 @@ jobs:
             echo '::error::OLIB_CHECKOUT_TOKEN secret is empty. Add an org/repo Actions secret with Contents:Read on oivindloe/olib.'
             exit 1
           fi
-          # Parent checkout uses GITHUB_TOKEN; this PAT only needs Contents:Read on oivindloe/olib.
-          # Rewrite .gitmodules first — `submodule sync` copies that URL into .git/config and would
-          # otherwise restore the SSH remote from .gitmodules and fail host-key checks.
-          # Only init `olib` — consumers may have other SSH submodules that fail host-key checks
-          # on runners (public HTTPS would work; SSH still needs known_hosts even for public repos).
-          git config -f .gitmodules submodule.olib.url "https://x-access-token:${OLIB_CHECKOUT_TOKEN}@github.com/oivindloe/olib.git"
-          git submodule sync olib
-          git submodule update --init --depth=1 olib
+          # Use HTTPS for the CI checkout even when developers clone over SSH.
+          olib_url=https://github.com/oivindloe/olib.git
+          git config --local submodule.olib.url "$olib_url"
+          # Only the submodule clone/fetch inherits the authorization header.
+          GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.${olib_url}.extraHeader" \
+            GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$OLIB_CHECKOUT_TOKEN" | base64 -w0)" \
+            git submodule update --init --depth=1 olib
       - name: Fetch main for buf breaking
         if: ${{ hashFiles('buf.yaml') != '' }}
         env:
