@@ -23,7 +23,7 @@ from omcp.catalog import ServerInstance
 _GOOGLE_TYPES = frozenset({'gmail', 'googledrive', 'googlesheets', 'googleslides', 'googledocs'})
 _GOOGLE_SHEETS_TYPES = frozenset({'googlesheets', 'googleslides', 'googledocs'})
 _NO_AUTH_TYPES = frozenset({'probe', 'kubernetes', 'helm', 'obsidian'})
-_TOKEN_FILE_TYPES = frozenset({'grafana', 'posthog', 'sentry', 'clickup', 'glitchtip', 'umami'})
+_TOKEN_FILE_TYPES = frozenset({'grafana', 'posthog', 'sentry', 'clickup', 'pagerduty', 'glitchtip', 'umami'})
 _HOSTED_TYPES = frozenset({'atlassian', 'datadog', 'attio', 'oauth'})
 
 _DEFAULT_UPSTREAM_URL: dict[str, str] = {

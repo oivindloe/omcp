@@ -19,6 +19,7 @@ KNOWN_TYPES: frozenset[str] = frozenset(
         'posthog',
         'sentry',
         'clickup',
+        'pagerduty',
         'glitchtip',
         'umami',
         'googlesheets',
@@ -125,6 +126,10 @@ def check_selected_instance(server: ServerInstance) -> None:
         return
     if type_name == 'clickup':
         _check_clickup_workspace_id(server)
+        return
+    if type_name == 'pagerduty':
+        if server.config.get('region', 'us') not in ('us', 'eu'):
+            raise RuntimePlanError(f'server {server.name} region must be us or eu')
         return
     if type_name == 'obsidian':
         _require_non_empty_str(server, 'vault')

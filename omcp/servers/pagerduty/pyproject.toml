@@ -1,0 +1,12 @@
+[project]
+name = "mcp-local-pagerduty"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastmcp==3.4.4",
+  "httpx",
+  "pydantic",
+]
+
+[tool.uv]
+package = false
