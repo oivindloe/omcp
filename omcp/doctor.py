@@ -17,10 +17,13 @@ from pathlib import Path
 import click
 import yaml
 
+from omcp.auth.errors import AuthError
 from omcp.catalog import CatalogError, ensure_user_catalog, load_catalog
 from omcp.paths import PathConfigError, config_home
 from omcp.runtime.docker import compose_plugin_ok, daemon_reachable, docker_cli_present
+from omcp.runtime.enable import enable_selected
 from omcp.runtime.errors import RuntimePlanError
+from omcp.runtime.requirements import check_selected_instance
 from omcp.runtime.selection import resolve_working_set
 
 MOUNT_TIMEOUT_SECONDS = 180
@@ -182,9 +185,17 @@ def run_doctor(
             exclude=exclude,
             env_servers=env_servers,
         )
-    except RuntimePlanError as exc:
+        servers = [catalog.servers[name] for name in names]
+        for server in servers:
+            check_selected_instance(server)
+        home = Path(os.environ['HOME']).resolve()  # config_home() already checked HOME.
+        readiness = enable_selected(servers, config_home=cfg, home=home, refresh_hosted=False)
+    except (RuntimePlanError, AuthError) as exc:
         click.echo(str(exc), err=True)
         return 1
+
+    for server in readiness.enabled:
+        click.echo(f'{server.name}: ready (local prerequisites)')
 
     any_failed = False
 
@@ -226,8 +237,6 @@ def run_doctor(
             any_failed = True
             click.echo(f'{name} port {server.port}: in use', err=True)
 
-    home = os.environ.get('HOME')
-    if home is not None and home != '':
-        report_kubeconfig(Path(home))
+    report_kubeconfig(home)
 
     return 1 if any_failed else 0

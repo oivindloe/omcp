@@ -10,6 +10,8 @@ curl -fsSL https://raw.githubusercontent.com/oivindloe/omcp/main/install.sh | ba
 
 The installer accepts **Linux** and **macOS**. It downloads the published source archive, installs `omcp` with [uv](https://docs.astral.sh/uv/), removes a leftover `omcp-next` binary from `$HOME/.local/bin` when present, and does **not** install Docker or write omcp configuration on disk. Ensure `$HOME/.local/bin` is on your `PATH` (the script warns if it is not).
 
+The script uses the archive for `main` by default. To install a specific commit, pass its 40-character SHA as the first argument. Automation can download the script and the archive from the same commit.
+
 After install, confirm the tool:
 
 ```bash
@@ -138,7 +140,9 @@ omcp --profile default doctor
 omcp --only probe doctor
 ```
 
-`doctor` ensures the catalog exists (writing the generic starter catalog when `servers.yml` is missing), then verifies Docker CLI, Compose, daemon reachability, that the config home can be bind-mounted into a container, and that **callback port `9199`** and **each selected catalog port** are free on `127.0.0.1`. It does not start Compose project `omcp` or create the state home.
+`doctor` ensures the catalog exists (writing the generic starter catalog when `servers.yml` is missing). It validates required catalog keys and reports each selected instance's local prerequisites, including why a missing credential, vault, or kubeconfig would cause it to be skipped. Skips are informational. The command uses current credentials without refreshing OAuth grants.
+
+Doctor also verifies the Docker CLI, Compose, daemon reachability, that the config home can be bind-mounted into a container, and that **callback port `9199`** and **each selected catalog port** are free on `127.0.0.1`. It does not start Compose project `omcp` or create the state home.
 
 Doctor reads `$HOME/.kube/config` when present and prints **informational or caution lines** on stderr (for example when a cluster `server` URL uses loopback `127.0.0.1`, `localhost`, or `::1`). That does not change the file or fail doctor. Runtime Kubernetes behavior still dials kubeconfig servers as written.
 
@@ -170,7 +174,9 @@ omcp rebuild <query> # detached up --build --force-recreate
 - **`down`** stops the whole Compose project `omcp`, including services that were skipped on the last `up`.
 - Extra arguments after the subcommand are forwarded to Docker Compose (for example `omcp logs -f probe`).
 
-If a selected instance is missing a required catalog key (for example Grafana without `url`), the command exits before Docker runs. If credentials, vault, or kubeconfig prerequisites are missing for one instance, omcp **skips that instance**, prints a short warning on stderr, and still starts the rest. If every selected instance is skipped, Compose still runs with the base project file only.
+If a selected instance is missing a required catalog key (for example Grafana without `url`), the command exits before Docker runs. If credentials, vault, or kubeconfig prerequisites are missing for one instance, omcp **skips that instance**, prints a short warning on stderr, and still starts the rest. If every selected instance is skipped, Compose receives only the base project file.
+
+Every selection uses Compose project `omcp`. When `up` starts a different selection, Compose removes previously running services omitted from the new plan, including services skipped for missing prerequisites.
 
 `omcp` with no arguments prints help and exits successfully (it does not start servers).
 
@@ -195,3 +201,9 @@ git submodule update --init olib
 ```
 
 Run checks from the repository root with `./olib/scripts/orunr` (for example `py test-all`, `license check`, and `cleanliness check`).
+
+Run the optional Docker smoke test with a reachable Docker daemon and registry access. It installs a wheel, starts the probe in a separate Compose project, sends an MCP initialize request, and removes the test project.
+
+```bash
+OMCP_TEST_DOCKER=1 ./olib/scripts/orunr py test tests.test_install
+```

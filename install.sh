@@ -7,8 +7,20 @@
 
 set -euo pipefail
 
-# Install omcp from the public omcp GitHub source archive (main branch).
+# Install omcp from the public GitHub archive for main or a specific commit.
 # curl -fsSL https://raw.githubusercontent.com/oivindloe/omcp/main/install.sh | bash
+
+if [[ "$#" -gt 1 || ( "$#" -eq 1 && ! "$1" =~ ^[0-9a-f]{40}$ ) ]]; then
+  echo "Usage: install.sh [commit-sha]" >&2
+  exit 2
+fi
+
+archive_url='https://github.com/oivindloe/omcp/archive/refs/heads/main.tar.gz'
+archive_ref=main
+if [[ "$#" -eq 1 ]]; then
+  archive_ref="$1"
+  archive_url="https://github.com/oivindloe/omcp/archive/${archive_ref}.tar.gz"
+fi
 
 os_name="$(uname -s)"
 if [[ "${os_name}" != "Linux" && "${os_name}" != "Darwin" ]]; then
@@ -31,14 +43,13 @@ fi
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "${tmpdir}"' EXIT
 
-archive="${tmpdir}/main.tar.gz"
-curl -fsSL -o "${archive}" \
-  'https://github.com/oivindloe/omcp/archive/refs/heads/main.tar.gz'
+archive="${tmpdir}/omcp.tar.gz"
+curl -fsSL -o "${archive}" "${archive_url}"
 tar -xzf "${archive}" -C "${tmpdir}"
 
-extracted="${tmpdir}/omcp-main"
+extracted="${tmpdir}/omcp-${archive_ref}"
 if [[ ! -f "${extracted}/pyproject.toml" ]]; then
-  echo "Downloaded archive did not contain omcp-main/pyproject.toml" >&2
+  echo "Downloaded archive did not contain omcp-${archive_ref}/pyproject.toml" >&2
   exit 1
 fi
 

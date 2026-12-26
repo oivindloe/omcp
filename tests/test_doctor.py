@@ -169,20 +169,20 @@ class TestOmcpDoctor(OTestCase):
 
     def _invoke(self, args: list[str]) -> tuple[int, str, str]:
         """Invoke the CLI and return exit code, stdout, and stderr."""
-        stdout = io.StringIO()
         stderr = io.StringIO()
-        with redirect_stderr(stderr):
-            with patch.object(sys, 'argv', ['omcp', *args]):
-                try:
-                    with self.captureStdout() as out:
-                        cli.main(args, standalone_mode=False)
-                    stdout.write(out.getvalue())
-                except SystemExit as exc:
-                    code = int(exc.code) if exc.code is not None else 0
-                    return code, stdout.getvalue(), stderr.getvalue()
-                except click.ClickException as exc:
-                    return exc.exit_code, stdout.getvalue(), stderr.getvalue()
-        return 0, stdout.getvalue(), stderr.getvalue()
+        code = 0
+        with (
+            self.captureStdout() as stdout,
+            redirect_stderr(stderr),
+            patch.object(sys, 'argv', ['omcp', *args]),
+        ):
+            try:
+                cli.main(args, standalone_mode=False)
+            except SystemExit as exc:
+                code = int(exc.code) if exc.code is not None else 0
+            except click.ClickException as exc:
+                code = exc.exit_code
+        return code, stdout.getvalue(), stderr.getvalue()
 
     def _write_catalog(self, yaml_text: str) -> None:
         """Write a user catalog under the isolated config home."""
@@ -250,6 +250,41 @@ class TestOmcpDoctor(OTestCase):
         self.addCleanup(sock.close)
         code, _stdout, _stderr = self._invoke(['--only', 'probe', 'doctor'])
         self.assertEqual(code, 0, msg=_stderr)
+
+    def test_reports_ready_and_skipped_instances_without_writing_state(self) -> None:
+        """Probe can run even when another selected instance is missing credentials."""
+        token_file = self.isolated_home / 'doctor-fixture-grafana.token'
+        self._write_catalog(
+            _DUAL_PROBE_YAML.replace(
+                '    url:',
+                f'    token_file: {token_file}\n    url:',
+            )
+        )
+        code, stdout, stderr = self._invoke(['doctor'])
+        self.assertEqual(code, 0, msg=stderr)
+        self.assertIn('probe: ready', stdout)
+        self.assertNotIn('grafana-extra: ready', stdout)
+        self.assertIn('skipping grafana-extra', stderr)
+        self.assertIn(str(token_file), stderr)
+        self.assertFalse(state_home().exists())
+
+        fixture_value = 'doctor-fixture-secret-value'
+        token_file.write_text(fixture_value + '\n', encoding='utf-8')
+        code, stdout, stderr = self._invoke(['doctor'])
+        self.assertEqual(code, 0, msg=stderr)
+        self.assertIn('grafana-extra: ready', stdout)
+        self.assertNotIn(fixture_value, stdout + stderr)
+        self.assertFalse(state_home().exists())
+
+    def test_invalid_selected_instance_fails_before_docker(self) -> None:
+        """Report selected catalog requirements the same way as runtime commands."""
+        self._write_catalog(_DUAL_PROBE_YAML.replace('    url: https://doctor-test.invalid\n', ''))
+        with patch('omcp.doctor.docker_cli_present') as mock_cli:
+            code, _stdout, stderr = self._invoke(['doctor'])
+        self.assertNotEqual(code, 0)
+        self.assertIn('grafana-extra', stderr)
+        self.assertIn('url', stderr)
+        mock_cli.assert_not_called()
 
     def test_occupied_callback_port_makes_doctor_exit_nonzero(self) -> None:
         """Callback port ``9199`` must be free on the host during doctor."""

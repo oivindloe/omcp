@@ -4,14 +4,19 @@
 # See LICENSE file or http://www.apache.org/licenses/LICENSE-2.0 for details.
 # ~
 
-"""Tests for the install.sh script (no live network installs)."""
+"""Installer tests and an opt-in Docker smoke test for the installed wheel."""
 
+import json
 import os
+import secrets
 import shutil
+import socket
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
+import httpx
 from django.test import tag
 
 from olib.py.django.test.cases import OTestCase
@@ -137,20 +142,29 @@ class TestInstallSh(OTestCase):
                     'PATH': os.pathsep.join([str(fake_bin), '/usr/bin', '/bin']),
                 },
             )
-            completed = subprocess.run(
-                ['bash', str(INSTALL_SH)],
-                cwd=REPO_ROOT,
-                capture_output=True,
-                text=True,
-                check=False,
-                env=env,
-            )
-            self.assertNotEqual(completed.returncode, 0)
-            log_text = curl_log.read_text(encoding='utf-8')
-            self.assertIn(
-                'https://github.com/oivindloe/omcp/archive/refs/heads/main.tar.gz',
-                log_text,
-            )
+            main_archive = 'https://github.com/oivindloe/omcp/archive/refs/heads/main.tar.gz'
+            revision = '12ab' * 10
+            commit_archive = f'https://github.com/oivindloe/omcp/archive/{revision}.tar.gz'
+            for args, archive_url in (
+                ([], main_archive),
+                ([revision], commit_archive),
+                (['../main'], None),
+            ):
+                with self.subTest(args=args):
+                    curl_log.unlink(missing_ok=True)
+                    completed = subprocess.run(
+                        ['bash', str(INSTALL_SH), *args],
+                        cwd=REPO_ROOT,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                        env=env,
+                    )
+                    self.assertNotEqual(completed.returncode, 0)
+                    if archive_url is None:
+                        self.assertFalse(curl_log.exists())
+                    else:
+                        self.assertIn(archive_url, curl_log.read_text(encoding='utf-8'))
 
     def test_install_sh_accepts_linux_and_darwin_uname(self) -> None:
         """The installer allows Linux and Darwin via ``uname -s``."""
@@ -365,3 +379,106 @@ class TestInstallSh(OTestCase):
             catalog_text = servers_yml.read_text(encoding='utf-8')
             self.assertIn('probe', catalog_text)
             self.assertIn('9298', catalog_text)
+
+    def test_installed_probe_serves_mcp(self) -> None:
+        """Build and start packaged probe under a unique Compose project."""
+        if os.environ.get('OMCP_TEST_DOCKER') != '1':
+            self.skipTest('set OMCP_TEST_DOCKER=1 to build and run the installed probe')
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            bin_path = tmp_path / 'bin'
+            config = tmp_path / 'config'
+            state = tmp_path / 'state'
+            config_home = config / 'omcp'
+            config_home.mkdir(parents=True)
+            env = _subprocess_env(
+                {
+                    'UV_TOOL_BIN_DIR': str(bin_path),
+                    'UV_TOOL_DIR': str(tmp_path / 'uv-tools'),
+                    'XDG_CONFIG_HOME': str(config),
+                    'XDG_STATE_HOME': str(state),
+                    'MCP_SERVERS': '',
+                }
+            )
+            self._smoke_command(['uv', 'build', '--wheel', '--out-dir', tmp], env=env, cwd=REPO_ROOT)
+            (wheel,) = tmp_path.glob('omcp-*.whl')
+            self._smoke_command(['uv', 'tool', 'install', str(wheel)], env=env, cwd=tmp_path)
+
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+                listener.bind(('127.0.0.1', 0))
+                port = int(listener.getsockname()[1])
+            (config_home / 'servers.yml').write_text(
+                f'servers:\n  probe:\n    type: probe\n    port: {port}\nprofiles:\n  default: [probe]\n',
+                encoding='utf-8',
+            )
+            # Render using the shipped CLI, then override the shared omcp project name
+            # for commands that create or remove Docker resources.
+            self._smoke_command([str(bin_path / 'omcp'), 'config'], env=env, cwd=tmp_path)
+            generated = state / 'omcp' / 'generated'
+            project = f'omcp-smoke-{secrets.token_hex(8)}'
+            compose = [
+                'docker',
+                'compose',
+                '-p',
+                project,
+                '-f',
+                str(generated / 'base.yml'),
+                '-f',
+                str(generated / 'probe.yml'),
+            ]
+            try:
+                self._smoke_command([*compose, 'up', '-d', '--build'], env=env, cwd=tmp_path)
+                self._assert_probe_initializes(port)
+            finally:
+                self._smoke_command([*compose, 'down', '--rmi', 'local'], env=env, cwd=tmp_path)
+
+    def _smoke_command(self, args: list[str], *, env: dict[str, str], cwd: Path) -> None:
+        """Run one opt-in smoke test command with bounded runtime and useful failure output."""
+        result = subprocess.run(
+            args,
+            env=env,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=300,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+
+    def _assert_probe_initializes(self, port: int) -> None:
+        """Wait for the packaged server to respond to an MCP initialize request."""
+        deadline = time.monotonic() + 20
+        request = {
+            'jsonrpc': '2.0',
+            'id': 1,
+            'method': 'initialize',
+            'params': {
+                'protocolVersion': '2025-03-26',
+                'capabilities': {},
+                'clientInfo': {'name': 'omcp-install-test', 'version': '1'},
+            },
+        }
+        with httpx.Client(timeout=2, trust_env=False) as client:
+            while time.monotonic() < deadline:
+                try:
+                    response = client.post(
+                        f'http://127.0.0.1:{port}/mcp',
+                        headers={'Accept': 'application/json, text/event-stream'},
+                        json=request,
+                    )
+                except httpx.TransportError:
+                    time.sleep(0.25)
+                    continue
+                response.raise_for_status()
+                if response.headers.get('content-type', '').startswith('text/event-stream'):
+                    payload = next(
+                        line.removeprefix('data: ') for line in response.text.splitlines() if line.startswith('data: ')
+                    )
+                    reply = json.loads(payload)
+                else:
+                    reply = response.json()
+                self.assertEqual(reply['id'], request['id'])
+                self.assertEqual(reply['result']['serverInfo']['name'], 'probe')
+                return
+        self.fail('probe did not accept an MCP initialize request within 20 seconds')
