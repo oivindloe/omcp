@@ -425,6 +425,30 @@ def _render_clickup(instance: ServerInstance, *, config_home: Path, state_home: 
     )
 
 
+def _render_pagerduty(instance: ServerInstance, *, config_home: Path, state_home: Path, home: Path) -> str:
+    """Render a loopback-only PagerDuty service using per-instance credentials."""
+    del config_home, state_home, home
+    prefix = instance_env_prefix(instance.name)
+    name = service_name(instance)
+    return (
+        f'services:\n'
+        f'  {name}:\n'
+        f'    build:\n'
+        f'      context: {_quote(str(servers_root()))}\n'
+        f'      dockerfile: pagerduty/Dockerfile\n'
+        f'    ports:\n'
+        f'      - {_quote(f"127.0.0.1:{instance.port}:{instance.port}")}\n'
+        f'    environment:\n'
+        f'      MCP_HTTP_PORT: "{instance.port}"\n'
+        f'      PAGERDUTY_USER_API_KEY: ${{{prefix}_USER_API_KEY}}\n'
+        f'      PAGERDUTY_REGION: ${{{prefix}_REGION}}\n'
+        f'      FASTMCP_SHOW_SERVER_BANNER: "false"\n'
+        f'    stop_grace_period: 5s\n'
+        f'    restart: unless-stopped\n'
+        f'{_watch_servers("pagerduty", "_shared")}'
+    )
+
+
 def _render_obsidian(instance: ServerInstance, *, config_home: Path, state_home: Path, home: Path) -> str:
     del state_home
     vault = _credential_path(instance, 'vault', config_home=config_home, home=home)
@@ -706,6 +730,7 @@ _RENDERERS = {
     'probe': _render_probe,
     'helm': _render_helm,
     'clickup': _render_clickup,
+    'pagerduty': _render_pagerduty,
     'obsidian': _render_obsidian,
     'kubernetes': _render_kubernetes,
     'grafana': _render_grafana,

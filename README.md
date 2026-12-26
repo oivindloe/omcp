@@ -191,6 +191,10 @@ omcp --show-claude
 
 Both flags may be used together (Cursor output first). URLs use `http://localhost:<catalog port>/mcp`. These commands do not create the state home.
 
+## PagerDuty
+
+The [PagerDuty integration](omcp/servers/pagerduty/README.md) provides the default MCP actions and a preview-and-approval workflow for rebuilding External Status Page history.
+
 ## Contributor setup
 
 To work on this repository (tests, license headers, cleanliness checks, and managed CI):

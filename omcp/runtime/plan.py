@@ -150,6 +150,16 @@ def collect_runtime_env(
             values[f'{prefix}_ACCESS_TOKEN'] = _read_token_file(token_path, server.name)
             values[f'{prefix}_WORKSPACE_ID'] = str(workspace)
             continue
+        if type_name == 'pagerduty':
+            token_path = resolve_credential_path(
+                server.config.get('token_file'),
+                config_home=config_home,
+                home=home,
+                instance=server.name,
+            )
+            values[f'{prefix}_USER_API_KEY'] = _read_token_file(token_path, server.name)
+            values[f'{prefix}_REGION'] = str(server.config.get('region', 'us'))
+            continue
         if type_name in ('glitchtip', 'umami') or (
             type_name in ('atlassian', 'datadog') and uses_api_key(server.config)
         ):
