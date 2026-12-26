@@ -32,3 +32,5 @@ Ready to merge at `37c9d5c`. No findings. Doctor uses the runtime prerequisite c
 |---|----------|--------|----------|---------|-------|
 
 ## Links
+
+- PR: https://github.com/oivindloe/omcp/pull/11
