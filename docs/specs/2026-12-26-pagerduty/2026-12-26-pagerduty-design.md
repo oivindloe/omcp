@@ -1,7 +1,7 @@
 # PagerDuty MCP and status page history
 
 **Branch:** `feat/2026-12-26-pagerduty`
-Status: **design**
+Status: **plan**
 
 ## Outcome
 
