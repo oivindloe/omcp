@@ -5,7 +5,7 @@
 # ~
 """Pydantic schemas for structured Google Docs reads and typed edits."""
 
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Literal, Self, TypeAlias
 
 from pydantic import (
     BaseModel,
@@ -220,12 +220,17 @@ class SectionBreak(GoogleModel):
     section_style: SectionStyle = Field(default_factory=SectionStyle, alias='sectionStyle')
 
 
+# Keep recursive references explicit for runtimes that evaluate annotations eagerly.
+_StructuralElementRef: TypeAlias = 'StructuralElement'
+_TabRef: TypeAlias = 'Tab'
+
+
 class TableCell(GoogleModel):
     """Indexed table cell with recursively typed structural content."""
 
     start_index: int | None = Field(default=None, alias='startIndex')
     end_index: int | None = Field(default=None, alias='endIndex')
-    content: list[StructuralElement] = Field(default_factory=list)
+    content: list[_StructuralElementRef] = Field(default_factory=list)
     table_cell_style: dict[str, Any] = Field(default_factory=dict, alias='tableCellStyle')
 
 
@@ -384,7 +389,7 @@ class Tab(GoogleModel):
 
     tab_properties: TabProperties = Field(alias='tabProperties')
     document_tab: DocumentTab = Field(default_factory=DocumentTab, alias='documentTab')
-    child_tabs: list[Tab] = Field(default_factory=list, alias='childTabs')
+    child_tabs: list[_TabRef] = Field(default_factory=list, alias='childTabs')
 
 
 class DocumentTree(GoogleModel):

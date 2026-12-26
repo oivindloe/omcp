@@ -69,13 +69,6 @@ _DEFAULT_MAX_RETAINED_RESULT_BYTES = 256 * 1024 * 1024
 _DEFAULT_MAX_RESULT_BYTES = 80 * 1024 * 1024
 _DEFAULT_REAPER_INTERVAL_SEC = 30.0
 
-_lock = threading.Lock()
-_jobs: dict[str, _Job] = {}
-_retained_result_bytes = 0
-_reaper_stop = threading.Event()
-_reaper_thread: threading.Thread | None = None
-_reaper_interval_sec = _DEFAULT_REAPER_INTERVAL_SEC
-
 
 @dataclass
 class _Job:
@@ -100,6 +93,14 @@ class _Job:
     exposed: bool = False
     retained_bytes: int = 0
     done: threading.Event = field(default_factory=threading.Event)
+
+
+_lock = threading.Lock()
+_jobs: dict[str, _Job] = {}
+_retained_result_bytes = 0
+_reaper_stop = threading.Event()
+_reaper_thread: threading.Thread | None = None
+_reaper_interval_sec = _DEFAULT_REAPER_INTERVAL_SEC
 
 
 def note_job_fields(

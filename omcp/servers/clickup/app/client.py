@@ -7,7 +7,7 @@
 
 import os
 import re
-from typing import Any
+from typing import Any, Self
 from urllib.parse import quote, urlparse
 
 import httpx
@@ -135,7 +135,7 @@ class ClickUpClient:
         )
 
     @classmethod
-    def from_env(cls) -> ClickUpClient:
+    def from_env(cls) -> Self:
         """Build a client from CLICKUP_* environment variables.
 
         Requires ``CLICKUP_ACCESS_TOKEN`` and ``CLICKUP_WORKSPACE_ID``.
