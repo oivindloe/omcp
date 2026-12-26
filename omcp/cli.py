@@ -224,7 +224,7 @@ def _load_user_catalog() -> tuple[Path, Catalog]:
 @cli.command()
 @click.pass_context
 def doctor(ctx: click.Context) -> None:
-    """Check Docker, config bind mounts, and host ports for the selection."""
+    """Check local prerequisites, Docker, bind mounts, and ports for selected servers."""
     try:
         code = run_doctor(
             profile=ctx.obj['profile'],
