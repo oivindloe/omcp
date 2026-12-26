@@ -294,6 +294,44 @@ class TestInstallSh(OTestCase):
         )
         self.assertEqual(completed.returncode, 0, msg=completed.stdout + completed.stderr)
 
+    def test_container_modules_import_on_image_python_versions(self) -> None:
+        """Exercise import-time annotation evaluation on the server and proxy interpreters."""
+        docs_schema = 'from app.schema_types import DocumentTree; DocumentTree.model_json_schema()'
+        # Match the SDK in the pinned proxy image. Its bridge imports the pre-rename HTTP client.
+        proxy_dependencies = ('--with', 'mcp-proxy==0.12.0', '--with', 'mcp==1.27.1')
+        imports = (
+            ('3.12', 'omcp/servers/_shared', 'import async_jobs', ()),
+            ('3.12', 'omcp/servers/_shared', 'import drive_media', ('--with', 'google-api-python-client')),
+            ('3.12', 'omcp/servers/clickup', 'import app.client', ('--with', 'httpx')),
+            ('3.12', 'omcp/servers/googledocs', docs_schema, ('--with', 'pydantic')),
+            ('3.13', 'omcp/auth_proxy', 'import entrypoint', ()),
+            ('3.13', 'omcp/auth_proxy', 'import tool_filter', proxy_dependencies),
+        )
+        # uv can download a managed runtime when the requested Python version is absent.
+        for python_version, module_dir, statement, dependencies in imports:
+            with self.subTest(python_version=python_version, statement=statement):
+                completed = subprocess.run(
+                    [
+                        'uv',
+                        'run',
+                        '--isolated',
+                        '--no-project',
+                        '--python',
+                        python_version,
+                        *dependencies,
+                        'python',
+                        '-c',
+                        statement,
+                    ],
+                    cwd=REPO_ROOT / module_dir,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    env=_subprocess_env(),
+                    timeout=120,
+                )
+                self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+
     def test_uv_tool_install_from_tree_without_olib_checkout(self) -> None:
         """uv tool install succeeds when the tree has only an empty olib directory."""
         with tempfile.TemporaryDirectory() as tmp:

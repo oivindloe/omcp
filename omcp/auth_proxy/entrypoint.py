@@ -14,7 +14,7 @@ import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
@@ -86,7 +86,7 @@ class ProxyConfig:
     extra_headers_env: str | None = None
 
     @classmethod
-    def from_environment(cls) -> ProxyConfig:
+    def from_environment(cls) -> Self:
         """Build proxy configuration from the Compose-provided environment."""
         allow_patterns_json = _policy_json_from_environment('MCP_TOOL_ALLOW_PATTERNS')
         deny_patterns_json = _policy_json_from_environment('MCP_TOOL_DENY_PATTERNS')

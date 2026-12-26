@@ -15,6 +15,7 @@ import os
 import re
 from dataclasses import dataclass
 from re import Pattern
+from typing import Self
 
 from mcp import types
 from mcp.client.session import ClientSession
@@ -32,7 +33,7 @@ class ToolPolicy:
     deny_patterns: tuple[Pattern[str], ...]
 
     @classmethod
-    def from_json(cls, allow_json: str, deny_json: str) -> ToolPolicy:
+    def from_json(cls, allow_json: str, deny_json: str) -> Self:
         """Parse and compile JSON arrays, failing closed on malformed input."""
         return cls(
             allow_patterns=_parse_patterns('MCP_TOOL_ALLOW_PATTERNS', allow_json),
@@ -40,7 +41,7 @@ class ToolPolicy:
         )
 
     @classmethod
-    def from_environment(cls) -> ToolPolicy:
+    def from_environment(cls) -> Self:
         """Load policy from env vars, treating missing/blank values as empty lists."""
         return cls.from_json(
             _environment_json('MCP_TOOL_ALLOW_PATTERNS'),

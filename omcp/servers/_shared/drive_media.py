@@ -15,7 +15,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, Self
 from urllib.parse import quote, urlencode
 
 from call_log import log_retry  # pylint: disable=import-error
@@ -51,12 +51,12 @@ class DriveMediaRequest:
     mime_type: str = ''
 
     @classmethod
-    def export(cls, file_id: str, mime_type: str) -> DriveMediaRequest:
+    def export(cls, file_id: str, mime_type: str) -> Self:
         """Build a native ``files.export`` request."""
         return cls(file_id=file_id, kind='export', mime_type=mime_type)
 
     @classmethod
-    def media(cls, file_id: str) -> DriveMediaRequest:
+    def media(cls, file_id: str) -> Self:
         """Build a stored-file ``files.get?alt=media`` request."""
         return cls(file_id=file_id, kind='media')
 
