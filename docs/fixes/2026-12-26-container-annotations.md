@@ -32,3 +32,5 @@ Ready to merge. No findings. The factories return the class they construct, the 
 |---|----------|--------|----------|---------|-------|
 
 ## Links
+
+- PR: https://github.com/oivindloe/omcp/pull/12
